@@ -693,8 +693,92 @@ static void test_cercano_bigint_hasta_dos_monedas(void)
     }
 }
 
+static void test_cercano_bigint_minimo_dos_denominaciones(void)
+{
+    const char *d[]={"50000","49999"};
+    const char *expect[]={"5","0"};
+    BigInt amount={0},covered={0};
+    BigIntArray denoms={0},out={0};
+    check_int(crear_arreglo(&denoms,d,2),"nearest minimum types");
+    check_int(bigint_init(&amount,"250001"),"nearest minimum amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denoms,5,SIZE_MAX,
+              &covered,&out),"nearest five-piece valid smaller sum");
+    check_int(covered.digits && strcmp(covered.digits,"250000")==0,
+              "nearest five-piece covered");
+    check_arreglo_texto(&out,expect,2,"nearest five-piece counts");
+    bigint_array_free(&out);bigint_free(&covered);bigint_free(&amount);
+    check_int(bigint_init(&amount,"200001"),"nearest impossible min amount");
+    check_int(!calcular_cambio_cercano_con_rango(&amount,&denoms,5,SIZE_MAX,
+              &covered,&out),"nearest minimum impossible under five small coins");
+    bigint_free(&amount);
+    check_int(bigint_init(&amount,"250000"),"nearest exact min amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denoms,5,SIZE_MAX,
+              &covered,&out),"nearest five-piece exact sum");
+    check_int(covered.digits && strcmp(covered.digits,"250000")==0,
+              "nearest exact five-piece covered");
+    check_arreglo_texto(&out,expect,2,"nearest exact five-piece counts");
+    bigint_array_free(&out);bigint_free(&covered);bigint_free(&amount);
+    bigint_array_free(&denoms);
+}
+
+static void test_nearest_minimum_small_amount_no_dense_dp(void)
+{
+    const char *d[]={"2","1"};
+    const char *expected[]={"0","49999"};
+    BigInt amount={0}, covered={0};
+    BigIntArray denoms={0}, out={0};
+    check_int(crear_arreglo(&denoms,d,2),"small minimum denominations");
+    check_int(bigint_init(&amount,"49999"),"small minimum amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denoms,49999,SIZE_MAX,
+        &covered,&out),"small minimum avoids quadratic DP");
+    check_int(covered.digits && strcmp(covered.digits,"49999")==0,"small minimum coverage");
+    check_arreglo_texto(&out,expected,2,"small minimum counts");
+    bigint_array_free(&out); bigint_free(&covered); bigint_free(&amount);
+    bigint_array_free(&denoms);
+}
+
+static void test_nearest_minimum_many_denominations_linear_memory(void)
+{
+    const char *d[]={"1","4","6"};
+    const char *expected[]={"49999","0","0"};
+    BigInt amount={0},covered={0};
+    BigIntArray denoms={0},out={0};
+    check_int(crear_arreglo(&denoms,d,3),"many denomination minimum setup");
+    check_int(bigint_init(&amount,"49999"),"many denomination minimum amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denoms,49999,SIZE_MAX,
+        &covered,&out),"many denomination minimum avoids coin-count matrix");
+    check_int(covered.digits && strcmp(covered.digits,"49999")==0,
+        "many denomination minimum coverage");
+    check_arreglo_texto(&out,expected,3,"many denomination maximum-piece solution");
+    bigint_array_free(&out);bigint_free(&covered);bigint_free(&amount);
+    bigint_array_free(&denoms);
+}
+
+static void test_nearest_minimum_bounded_stock_linear_memory(void)
+{
+    const char *d[]={"1","4","6"};
+    const char *stock[]={"50","20","10"};
+    const char *expected[]={"50","11","1"};
+    BigInt amount={0},covered={0};
+    BigIntArray denoms={0},limits={0},out={0};
+    check_int(crear_arreglo(&denoms,d,3),"bounded minimum denominations");
+    check_int(crear_arreglo(&limits,stock,3),"bounded minimum stock");
+    check_int(bigint_init(&amount,"100"),"bounded minimum amount");
+    check_int(calcular_cambio_cercano_stock_con_rango(&amount,&denoms,&limits,
+        30,SIZE_MAX,&covered,&out),"bounded minimum uses compact DP");
+    check_int(covered.digits && strcmp(covered.digits,"100")==0,
+        "bounded minimum covered amount");
+    check_arreglo_texto(&out,expected,3,"bounded maximum-piece counts");
+    bigint_array_free(&out);bigint_free(&covered);bigint_free(&amount);
+    bigint_array_free(&limits);bigint_array_free(&denoms);
+}
+
 int main(void)
 {
+    test_nearest_minimum_bounded_stock_linear_memory();
+    test_nearest_minimum_many_denominations_linear_memory();
+    test_nearest_minimum_small_amount_no_dense_dp();
+    test_cercano_bigint_minimo_dos_denominaciones();
     test_cercano_bigint_hasta_dos_monedas();
     test_gcd1_bigint_trece_y_veinte_piezas();
     test_gcd1_bigint_nueve_y_doce_piezas();
