@@ -953,8 +953,7 @@ static int calcular_dp_ilimitado_cercano_minimo(const BigIntArray *denom,
     }
     if (!cargar_solucion_size(cantidades,denom->len,solucion))
         goto cleanup;
-    if (!size_a_bigint(objetivo,(BigInt *)monto_cubierto))
-        goto cleanup;
+    *monto_cubierto=objetivo;
     resultado=DP_OK;
 
 cleanup:
