@@ -2715,7 +2715,12 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto,
             {
                 if (dp != DP_OK)
                     return 0;
-                return size_a_bigint(cubierto_size,monto_cubierto);
+                if (!size_a_bigint(cubierto_size,monto_cubierto))
+                {
+                    bigint_array_free(solucion);
+                    return 0;
+                }
+                return 1;
             }
         }
     }
