@@ -2633,7 +2633,7 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto,
     if (denominaciones->len == 2 && max_monedas == SIZE_MAX)
     {
         size_t small_amount=0;
-        if (!bigint_a_size_limitado(monto,DP_MONTO_MAX,&small_amount))
+        if (min_monedas > 0 || !bigint_a_size_limitado(monto,DP_MONTO_MAX,&small_amount))
         {
             int two=cercano_dos_denominaciones_bigint(monto,denominaciones,
                     min_monedas,monto_cubierto,solucion);
