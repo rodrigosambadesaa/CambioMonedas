@@ -888,6 +888,81 @@ cleanup:
     return resultado;
 }
 
+/* Maximum-piece DP for an unlimited nearest-change request with a lower
+ * coin-count bound and no upper bound. Only the maximum count per sum is
+ * needed: a sum is feasible iff at least one representation has >= minimum
+ * pieces, which is equivalent to its maximum attainable count being >= it.
+ * This reduces O(amount * coin_count) storage to O(amount).
+ */
+static int calcular_dp_ilimitado_cercano_minimo(const BigIntArray *denom,
+        size_t amount, size_t min_monedas, size_t *monto_cubierto,
+        BigIntArray *solucion)
+{
+    size_t *valores=NULL, *max_piezas=NULL, *prev_monto=NULL;
+    size_t *moneda=NULL, *cantidades=NULL;
+    size_t i, objetivo=amount;
+    int resultado=DP_NO_APLICA;
+    if (!denom || !denom->items || !denom->len || !monto_cubierto ||
+        !solucion || min_monedas==0)
+        return DP_NO_APLICA;
+
+    valores=(size_t *)calloc(denom->len,sizeof(size_t));
+    max_piezas=(size_t *)malloc((amount+1)*sizeof(size_t));
+    prev_monto=(size_t *)calloc(amount+1,sizeof(size_t));
+    moneda=(size_t *)malloc((amount+1)*sizeof(size_t));
+    cantidades=(size_t *)calloc(denom->len,sizeof(size_t));
+    if (!valores || !max_piezas || !prev_monto || !moneda || !cantidades)
+        goto cleanup;
+
+    for (i=0;i<denom->len;++i) {
+        if (!bigint_a_size_con_tope(&denom->items[i],amount+1,&valores[i]) ||
+            valores[i]==0)
+            goto cleanup;
+    }
+    for (i=0;i<=amount;++i) {
+        max_piezas[i]=SIZE_MAX;
+        moneda[i]=denom->len;
+    }
+    max_piezas[0]=0;
+    for (size_t sum=1;sum<=amount;++sum) {
+        for (i=0;i<denom->len;++i) {
+            size_t value=valores[i];
+            if (value>sum || max_piezas[sum-value]==SIZE_MAX)
+                continue;
+            size_t candidate=max_piezas[sum-value]+1;
+            if (candidate>max_piezas[sum]) {
+                max_piezas[sum]=candidate;
+                prev_monto[sum]=sum-value;
+                moneda[sum]=i;
+            }
+        }
+    }
+
+    while (objetivo>0 &&
+           (max_piezas[objetivo]==SIZE_MAX ||
+            max_piezas[objetivo]<min_monedas))
+        --objetivo;
+    if (objetivo==0) {
+        resultado=DP_SIN_SOLUCION;
+        goto cleanup;
+    }
+    for (size_t sum=objetivo;sum>0;sum=prev_monto[sum]) {
+        if (moneda[sum]>=denom->len || prev_monto[sum]>=sum)
+            goto cleanup;
+        ++cantidades[moneda[sum]];
+    }
+    if (!cargar_solucion_size(cantidades,denom->len,solucion))
+        goto cleanup;
+    if (!size_a_bigint(objetivo,(BigInt *)monto_cubierto))
+        goto cleanup;
+    resultado=DP_OK;
+
+cleanup:
+    free(valores);free(max_piezas);free(prev_monto);free(moneda);
+    free(cantidades);
+    return resultado;
+}
+
 /* funcion calcular_dp_ilimitado_cercano_rango: contiene la logica principal de esta operacion. */
 static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto,
                                                const BigIntArray *denom,
@@ -2628,6 +2703,22 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto,
             return calcular_cercano_una_denominacion_bigint(
                 monto, denominaciones, NULL, min_monedas, max_monedas,
                 monto_cubierto, solucion);
+    }
+
+    if (min_monedas > 0 && max_monedas == SIZE_MAX)
+    {
+        size_t small_amount=0;
+        if (bigint_a_size_limitado(monto,DP_MONTO_MAX,&small_amount))
+        {
+            dp=calcular_dp_ilimitado_cercano_minimo(denominaciones,
+                    small_amount,min_monedas,&cubierto_size,solucion);
+            if (dp != DP_NO_APLICA)
+            {
+                if (dp != DP_OK)
+                    return 0;
+                return size_a_bigint(cubierto_size,monto_cubierto);
+            }
+        }
     }
 
     if (denominaciones->len == 2 && max_monedas == SIZE_MAX)
