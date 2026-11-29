@@ -737,8 +737,26 @@ static void test_nearest_minimum_small_amount_no_dense_dp(void)
     bigint_array_free(&denoms);
 }
 
+static void test_nearest_minimum_many_denominations_linear_memory(void)
+{
+    const char *d[]={"1","4","6"};
+    const char *expected[]={"49999","0","0"};
+    BigInt amount={0},covered={0};
+    BigIntArray denoms={0},out={0};
+    check_int(crear_arreglo(&denoms,d,3),"many denomination minimum setup");
+    check_int(bigint_init(&amount,"49999"),"many denomination minimum amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denoms,49999,SIZE_MAX,
+        &covered,&out),"many denomination minimum avoids coin-count matrix");
+    check_int(covered.digits && strcmp(covered.digits,"49999")==0,
+        "many denomination minimum coverage");
+    check_arreglo_texto(&out,expected,3,"many denomination maximum-piece solution");
+    bigint_array_free(&out);bigint_free(&covered);bigint_free(&amount);
+    bigint_array_free(&denoms);
+}
+
 int main(void)
 {
+    test_nearest_minimum_many_denominations_linear_memory();
     test_nearest_minimum_small_amount_no_dense_dp();
     test_cercano_bigint_minimo_dos_denominaciones();
     test_cercano_bigint_hasta_dos_monedas();
