@@ -2722,6 +2722,9 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto,
                 }
                 return 1;
             }
+            /* Never fall back to the quadratic coin-count matrix after this
+               bounded-memory solver failed to allocate or validate inputs. */
+            return 0;
         }
     }
 
