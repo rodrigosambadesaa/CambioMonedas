@@ -1179,6 +1179,127 @@ cleanup:
     return resultado;
 }
 
+typedef struct
+{
+    size_t previous;
+    size_t denomination;
+    size_t quantity;
+} DPMaxPieceNode;
+
+#define DP_MAX_PIECE_NODES ((size_t)2000000)
+
+/* Bounded-stock maximum-piece DP for a nearest request with a positive
+ * minimum and no maximum. Binary grouping makes each stock chunk a 0/1
+ * item; immutable predecessor nodes preserve the exact reconstruction.
+ * The node cap is a hard memory bound, never a false "no solution" result:
+ * resource exhaustion returns DP_NO_APLICA and the caller fails safely.
+ */
+static int calcular_dp_stock_cercano_minimo(const BigIntArray *denom,
+        const BigIntArray *stock, size_t amount, size_t min_monedas,
+        size_t *monto_cubierto, BigIntArray *solucion)
+{
+    size_t *valores=NULL, *topes=NULL, *max_piezas=NULL;
+    size_t *plan_nodo=NULL, *cantidades=NULL;
+    DPMaxPieceNode *nodos=NULL;
+    size_t nodos_len=0, nodos_cap=0, i, objetivo=amount;
+    int resultado=DP_NO_APLICA;
+    if (!denom || !denom->items || !denom->len || !stock ||
+        !stock->items || stock->len!=denom->len || !monto_cubierto ||
+        !solucion || min_monedas==0)
+        return DP_NO_APLICA;
+
+    valores=(size_t *)calloc(denom->len,sizeof(size_t));
+    topes=(size_t *)calloc(denom->len,sizeof(size_t));
+    max_piezas=(size_t *)malloc((amount+1)*sizeof(size_t));
+    plan_nodo=(size_t *)malloc((amount+1)*sizeof(size_t));
+    cantidades=(size_t *)calloc(denom->len,sizeof(size_t));
+    if (!valores || !topes || !max_piezas || !plan_nodo || !cantidades)
+        goto cleanup;
+
+    for (i=0;i<denom->len;++i) {
+        if (!bigint_a_size_con_tope(&denom->items[i],amount+1,&valores[i]) ||
+            !bigint_a_size_con_tope(&stock->items[i],amount,&topes[i]) ||
+            valores[i]==0)
+            goto cleanup;
+    }
+    for (i=0;i<=amount;++i) {
+        max_piezas[i]=SIZE_MAX;
+        plan_nodo[i]=SIZE_MAX;
+    }
+    max_piezas[0]=0;
+
+    for (i=0;i<denom->len;++i) {
+        size_t value=valores[i];
+        size_t copies,chunk=1;
+        if (value>amount) continue;
+        copies=topes[i];
+        if (copies>amount/value) copies=amount/value;
+        while (copies>0) {
+            size_t take=chunk<copies?chunk:copies;
+            size_t cost=take*value;
+            copies-=take;
+            for (size_t sum=amount;sum>=cost;--sum) {
+                size_t previous=sum-cost;
+                if (max_piezas[previous]!=SIZE_MAX) {
+                    size_t candidate=max_piezas[previous]+take;
+                    if (max_piezas[sum]==SIZE_MAX ||
+                        candidate>max_piezas[sum]) {
+                        if (nodos_len>=DP_MAX_PIECE_NODES)
+                            goto cleanup;
+                        if (nodos_len==nodos_cap) {
+                            size_t next=nodos_cap? nodos_cap*2 : 1024;
+                            if (next>DP_MAX_PIECE_NODES)
+                                next=DP_MAX_PIECE_NODES;
+                            if (next<=nodos_cap ||
+                                next>SIZE_MAX/sizeof(DPMaxPieceNode))
+                                goto cleanup;
+                            DPMaxPieceNode *grown=(DPMaxPieceNode *)realloc(
+                                nodos,next*sizeof(DPMaxPieceNode));
+                            if (!grown) goto cleanup;
+                            nodos=grown;
+                            nodos_cap=next;
+                        }
+                        nodos[nodos_len].previous=plan_nodo[previous];
+                        nodos[nodos_len].denomination=i;
+                        nodos[nodos_len].quantity=take;
+                        plan_nodo[sum]=nodos_len++;
+                        max_piezas[sum]=candidate;
+                    }
+                }
+                if (sum==cost) break;
+            }
+            if (chunk<=SIZE_MAX/2) chunk*=2;
+            else chunk=copies;
+        }
+    }
+
+    while (objetivo>0 &&
+           (max_piezas[objetivo]==SIZE_MAX ||
+            max_piezas[objetivo]<min_monedas))
+        --objetivo;
+    if (objetivo==0) {
+        resultado=DP_SIN_SOLUCION;
+        goto cleanup;
+    }
+    for (size_t node=plan_nodo[objetivo];node!=SIZE_MAX;
+         node=nodos[node].previous) {
+        if (node>=nodos_len || nodos[node].denomination>=denom->len ||
+            cantidades[nodos[node].denomination]>
+                SIZE_MAX-nodos[node].quantity)
+            goto cleanup;
+        cantidades[nodos[node].denomination]+=nodos[node].quantity;
+    }
+    if (!cargar_solucion_size(cantidades,denom->len,solucion))
+        goto cleanup;
+    *monto_cubierto=objetivo;
+    resultado=DP_OK;
+
+cleanup:
+    free(valores);free(topes);free(max_piezas);free(plan_nodo);
+    free(cantidades);free(nodos);
+    return resultado;
+}
+
 /* funcion calcular_dp_stock_cercano_rango: contiene la logica principal de esta operacion. */
 static int calcular_dp_stock_cercano_rango(const BigInt *monto,
                                            const BigIntArray *denom,
@@ -2818,6 +2939,29 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto,
                 monto,denominaciones,stock,monto_cubierto,solucion);
             if (exact >= 0)
                 return exact;
+        }
+    }
+
+    if (min_monedas > 0 && max_monedas == SIZE_MAX)
+    {
+        size_t small_amount=0;
+        if (bigint_a_size_limitado(monto,DP_MONTO_MAX,&small_amount))
+        {
+            dp=calcular_dp_stock_cercano_minimo(denominaciones,stock,
+                    small_amount,min_monedas,&cubierto_size,solucion);
+            if (dp != DP_NO_APLICA)
+            {
+                if (dp != DP_OK)
+                    return 0;
+                if (!size_a_bigint(cubierto_size,monto_cubierto))
+                {
+                    bigint_array_free(solucion);
+                    return 0;
+                }
+                return 1;
+            }
+            /* Do not retry with the much larger (amount, piece-count) matrix. */
+            return 0;
         }
     }
 
