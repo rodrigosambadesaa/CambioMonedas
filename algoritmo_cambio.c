@@ -930,7 +930,7 @@ static int calcular_dp_ilimitado_cercano_minimo(const BigIntArray *denom,
             if (value>sum || max_piezas[sum-value]==SIZE_MAX)
                 continue;
             size_t candidate=max_piezas[sum-value]+1;
-            if (candidate>max_piezas[sum]) {
+            if (max_piezas[sum]==SIZE_MAX || candidate>max_piezas[sum]) {
                 max_piezas[sum]=candidate;
                 prev_monto[sum]=sum-value;
                 moneda[sum]=i;
