@@ -773,8 +773,35 @@ static void test_nearest_minimum_bounded_stock_linear_memory(void)
     bigint_array_free(&limits);bigint_array_free(&denoms);
 }
 
+static void test_nearest_minimum_large_residue(void)
+{
+    const char *d[]={"6","10","15"};
+    const char *huge_counts[]={"99999999999999999999999999996","1","1"};
+    const char *tight_counts[]={"1000000","0","0"};
+    BigInt amount={0},covered={0};
+    BigIntArray denom={0},out={0};
+    check_int(crear_arreglo(&denom,d,3),"residue denominations");
+    check_int(bigint_init(&amount,"600000000000000000000000000001"),"residue huge amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denom,1,SIZE_MAX,&covered,&out),
+        "residue exact huge");
+    check_bigint_texto(&covered,"600000000000000000000000000001","residue huge coverage");
+    check_arreglo_texto(&out,huge_counts,3,"residue huge maximum pieces");
+    bigint_array_free(&out);bigint_free(&covered);
+    check_int(bigint_init(&amount,"6000001"),"residue tight amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denom,1000000,SIZE_MAX,&covered,&out),
+        "residue tight minimum");
+    check_bigint_texto(&covered,"6000000","residue closest feasible amount");
+    check_arreglo_texto(&out,tight_counts,3,"residue tight counts");
+    bigint_array_free(&out);bigint_free(&covered);
+    check_int(!calcular_cambio_cercano_con_rango(&amount,&denom,1000001,SIZE_MAX,&covered,&out),
+        "residue impossible minimum");
+    bigint_array_free(&out);bigint_free(&covered);
+    bigint_free(&amount);bigint_array_free(&denom);
+}
+
 int main(void)
 {
+    test_nearest_minimum_large_residue();
     test_nearest_minimum_bounded_stock_linear_memory();
     test_nearest_minimum_many_denominations_linear_memory();
     test_nearest_minimum_small_amount_no_dense_dp();
