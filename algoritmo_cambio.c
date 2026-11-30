@@ -2792,6 +2792,96 @@ fin:
 }
 
 /* funcion calcular_cambio_cercano_con_rango: contiene la logica principal de esta operacion. */
+/* For a smallest coin m, every representation of S has
+ * m*pieces = S - sum(d-m). Minimize this nonnegative penalty over residues
+ * modulo m, breaking ties by representative amount. Once the representative
+ * fits, padding with m-coins achieves the proven maximum piece count.
+ * Examine at most m candidate sums in descending order; residue zero is
+ * feasible whenever amount >= m*minimum. Never skip an uncertified candidate.
+ * The bounded graph is independent of the number of digits of the amount.
+ */
+static int cercano_minimo_residuos(const BigInt *amount,
+        const BigIntArray *denom, size_t minimum, BigInt *covered,
+        BigIntArray *result)
+{
+    enum { MOD_LIMIT=1024, TYPE_LIMIT=256, VALUE_LIMIT=50000 };
+    const size_t cap=(size_t)MOD_LIMIT*VALUE_LIMIT+MOD_LIMIT;
+    size_t values[TYPE_LIMIT], counts[TYPE_LIMIT]={0};
+    size_t *penalty=NULL,*base=NULL,*parent=NULL,*coin=NULL;
+    unsigned char *done=NULL;
+    size_t m=VALUE_LIMIT+1, mi=0, rem=0, available=0, room=0;
+    BigInt divisor={0},bound={0},minCost={0},surplus={0},q={0},r={0};
+    BigInt gap={0},candidate={0},rep={0},extra={0},padding={0},rest={0};
+    int rc=-1;
+    if (!amount || !amount->digits || !denom || !denom->items ||
+        denom->len<3 || denom->len>TYPE_LIMIT || !minimum ||
+        !covered || !result) return -1;
+    for (size_t i=0;i<denom->len;++i) {
+        if (!bigint_a_size_limitado(&denom->items[i],VALUE_LIMIT,&values[i]) ||
+            !values[i]) return -1;
+        if (values[i]<m) { m=values[i]; mi=i; }
+    }
+    if (m>MOD_LIMIT) return -1;
+    if (!size_a_bigint(m,&divisor) || !size_a_bigint(minimum,&bound) ||
+        !bigint_multiply(&divisor,&bound,&minCost)) goto cleanup;
+    if (bigint_compare(amount,&minCost)<0) { rc=0; goto cleanup; }
+    if (!bigint_subtract(amount,&minCost,&surplus) ||
+        !bigint_a_size_con_tope(&surplus,cap,&room) ||
+        !bigint_a_size_con_tope(amount,cap,&available) ||
+        !bigint_divmod(amount,&divisor,&q,&r) ||
+        !bigint_a_size_limitado(&r,m-1,&rem)) goto cleanup;
+
+    penalty=malloc(m*sizeof(*penalty));base=malloc(m*sizeof(*base));
+    parent=malloc(m*sizeof(*parent));coin=malloc(m*sizeof(*coin));
+    done=calloc(m,sizeof(*done));
+    if (!penalty || !base || !parent || !coin || !done) goto cleanup;
+    for (size_t i=0;i<m;++i) penalty[i]=base[i]=parent[i]=coin[i]=SIZE_MAX;
+    penalty[0]=base[0]=0;
+    for (size_t iteration=0;iteration<m;++iteration) {
+        size_t u=SIZE_MAX;
+        for (size_t i=0;i<m;++i)
+            if (!done[i] && penalty[i]!=SIZE_MAX &&
+                (u==SIZE_MAX || penalty[i]<penalty[u] ||
+                 (penalty[i]==penalty[u] && base[i]<base[u]))) u=i;
+        if (u==SIZE_MAX) break;
+        done[u]=1;
+        for (size_t i=0;i<denom->len;++i) {
+            size_t d=values[i],v=(u+d)%m;
+            if (d==m || done[v]) continue;
+            size_t np=penalty[u]+d-m, nb=base[u]+d;
+            if (np<penalty[v] || (np==penalty[v] && nb<base[v])) {
+                penalty[v]=np;base[v]=nb;parent[v]=u;coin[v]=i;
+            }
+        }
+    }
+    for (size_t delta=0;delta<m;++delta) {
+        size_t target=(rem+m-delta)%m;
+        if (penalty[target]==SIZE_MAX || penalty[target]+delta>room) continue;
+        /* A lower-penalty path might not fit; another path may still work.
+           In that case the graph cannot certify this candidate. */
+        if (base[target]+delta>available) goto cleanup;
+        for (size_t v=target,steps=0;v!=0;v=parent[v]) {
+            if (++steps>=m || coin[v]>=denom->len || parent[v]>=m) goto cleanup;
+            ++counts[coin[v]];
+        }
+        if (!size_a_bigint(delta,&gap) || !bigint_subtract(amount,&gap,&candidate) ||
+            !size_a_bigint(base[target],&rep) || !bigint_subtract(&candidate,&rep,&extra) ||
+            !bigint_divmod(&extra,&divisor,&padding,&rest) || !bigint_is_zero(&rest) ||
+            !cargar_solucion_size(counts,denom->len,result)) goto cleanup;
+        if (!bigint_array_set(result,mi,&padding) || !bigint_set(covered,&candidate)) {
+            bigint_array_free(result);goto cleanup;
+        }
+        rc=1;goto cleanup;
+    }
+cleanup:
+    free(penalty);free(base);free(parent);free(coin);free(done);
+    bigint_free(&divisor);bigint_free(&bound);bigint_free(&minCost);
+    bigint_free(&surplus);bigint_free(&q);bigint_free(&r);bigint_free(&gap);
+    bigint_free(&candidate);bigint_free(&rep);bigint_free(&extra);
+    bigint_free(&padding);bigint_free(&rest);
+    return rc;
+}
+
 int calcular_cambio_cercano_con_rango(const BigInt *monto,
                                       const BigIntArray *denominaciones,
                                       size_t min_monedas,
@@ -2858,6 +2948,13 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto,
                     min_monedas,monto_cubierto,solucion);
             if (two>=0) return two;
         }
+    }
+
+    if (min_monedas>0 && max_monedas==SIZE_MAX && denominaciones->len>=3)
+    {
+        int residue=cercano_minimo_residuos(monto,denominaciones,min_monedas,
+                                           monto_cubierto,solucion);
+        if (residue>=0) return residue;
     }
 
     dp = calcular_dp_ilimitado_cercano_rango(monto, denominaciones, min_monedas, max_monedas, &cubierto_size, solucion);
