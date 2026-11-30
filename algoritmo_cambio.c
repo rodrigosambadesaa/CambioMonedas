@@ -2504,6 +2504,10 @@ fallo:
 }
 
 
+static int minimo_residuos_escalado(const BigInt *amount,
+        const BigIntArray *denom, size_t minimum, BigInt *covered,
+        BigIntArray *result, int nearest);
+
 /* funcion calcular_cambio_optimo_con_rango: contiene la logica principal de esta operacion. */
 int calcular_cambio_optimo_con_rango(const BigInt *monto,
                                      const BigIntArray *denominaciones,
@@ -2553,6 +2557,17 @@ int calcular_cambio_optimo_con_rango(const BigInt *monto,
     if (denominaciones->len<=4 &&
         testigo_corto_bigint(monto,denominaciones,NULL,(min_monedas>13 ? min_monedas : 13),(max_monedas<20 ? max_monedas : 20),solucion)==1)
         return 1;
+
+    /* Recover exact feasibility with a positive lower bound without
+       allocating a table proportional to an astronomical amount. */
+    if (min_monedas>0 && max_monedas==SIZE_MAX && denominaciones->len>=3)
+    {
+        BigInt covered={0};
+        int rc=minimo_residuos_escalado(monto,denominaciones,min_monedas,
+                                       &covered,solucion,0);
+        bigint_free(&covered);
+        if (rc>=0) return rc;
+    }
 
     /*
      * Para montos BigInt fuera del tope DP mantenemos una ruta compatible con el
@@ -2863,7 +2878,7 @@ static void refinar_minimo_cercano(const BigIntArray *denom,
  */
 static int cercano_minimo_residuos(const BigInt *amount,
         const BigIntArray *denom, size_t minimum, BigInt *covered,
-        BigIntArray *result)
+        BigIntArray *result, int nearest)
 {
     enum { MOD_LIMIT=1024, TYPE_LIMIT=256, VALUE_LIMIT=50000 };
     const size_t cap=(size_t)MOD_LIMIT*VALUE_LIMIT+MOD_LIMIT;
@@ -2915,7 +2930,7 @@ static int cercano_minimo_residuos(const BigInt *amount,
             }
         }
     }
-    for (size_t delta=0;delta<m;++delta) {
+    for (size_t delta=0;delta<(nearest?m:1);++delta) {
         size_t target=(rem+m-delta)%m;
         if (penalty[target]==SIZE_MAX || penalty[target]+delta>room) continue;
         /* A lower-penalty path might not fit; another path may still work.
@@ -2934,12 +2949,53 @@ static int cercano_minimo_residuos(const BigInt *amount,
         }
         rc=1;goto cleanup;
     }
+    if (!nearest) rc=0;
 cleanup:
     free(penalty);free(base);free(parent);free(coin);free(done);
     bigint_free(&divisor);bigint_free(&bound);bigint_free(&minCost);
     bigint_free(&surplus);bigint_free(&q);bigint_free(&r);bigint_free(&gap);
     bigint_free(&candidate);bigint_free(&rep);bigint_free(&extra);
     bigint_free(&padding);bigint_free(&rest);
+    return rc;
+}
+
+/* Normalize a common unit before trying the bounded residue graph.
+ * Counts are unchanged; exact requests reject a nonzero remainder.
+ * Native-sized denomination inputs are sufficient for this normalization;
+ * larger denominations retain the previous fallback.
+ */
+static int minimo_residuos_escalado(const BigInt *amount,
+        const BigIntArray *denom, size_t minimum, BigInt *covered,
+        BigIntArray *result, int nearest)
+{
+    int rc=cercano_minimo_residuos(amount,denom,minimum,covered,result,nearest);
+    size_t unit=0, values[256];
+    BigInt factor={0}, scaled={0}, remainder={0}, value={0}, normalized={0};
+    BigIntArray types={0};
+    if (rc>=0 || !amount || !amount->digits || !denom || !denom->items ||
+        denom->len<3 || denom->len>256 || !minimum || !covered || !result)
+        return rc;
+    for (size_t i=0;i<denom->len;++i) {
+        if (!bigint_a_size_limitado(&denom->items[i],SIZE_MAX,&values[i]) ||
+            !values[i]) return -1;
+        size_t x=values[i];
+        while (x) { size_t rem=unit%x;unit=x;x=rem; }
+    }
+    if (unit<=1) return -1;
+    if (!size_a_bigint(unit,&factor) ||
+        !bigint_divmod(amount,&factor,&scaled,&remainder)) goto cleanup;
+    if (!nearest && !bigint_is_zero(&remainder)) { rc=0;goto cleanup; }
+    if (!bigint_array_create(&types,denom->len)) goto cleanup;
+    for (size_t i=0;i<denom->len;++i)
+        if (!size_a_bigint(values[i]/unit,&value) ||
+            !bigint_array_set(&types,i,&value)) goto cleanup;
+    rc=cercano_minimo_residuos(&scaled,&types,minimum,&normalized,result,nearest);
+    if (rc==1 && !bigint_multiply(&normalized,&factor,covered)) {
+        bigint_array_free(result);rc=-1;
+    }
+cleanup:
+    bigint_free(&factor);bigint_free(&scaled);bigint_free(&remainder);
+    bigint_free(&value);bigint_free(&normalized);bigint_array_free(&types);
     return rc;
 }
 
@@ -3014,8 +3070,8 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto,
 
     if (min_monedas>0 && max_monedas==SIZE_MAX && denominaciones->len>=3)
     {
-        int residue=cercano_minimo_residuos(monto,denominaciones,min_monedas,
-                                           monto_cubierto,solucion);
+        int residue=minimo_residuos_escalado(monto,denominaciones,min_monedas,
+                                           monto_cubierto,solucion,1);
         if (residue>=0) return residue;
     }
 
