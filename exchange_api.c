@@ -137,54 +137,6 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
     return 1;
 }
 
-/* funcion fetch_exchange_rate_from_stub: contiene la logica principal de esta operacion. */
-static int fetch_exchange_rate_from_stub(const char *from, const char *to, double *rate_out)
-{
-    char from_code[8];
-    char to_code[8];
-    char key[64];
-    FILE *f;
-    char buf[4096];
-    size_t r;
-    char *p;
-    double rate;
-
-    /* if: comprueba !currency_to_iso_code(from, from_code, sizeof(from_code)) || antes de ejecutar esta rama. */
-    if (!currency_to_iso_code(from, from_code, sizeof(from_code)) ||
-        !currency_to_iso_code(to, to_code, sizeof(to_code)))
-        return 0;
-
-    if (strcmp(from_code, to_code) == 0) { *rate_out = 1.0; return 1; }
-    snprintf(key, sizeof(key), "\"%s_%s\"", from_code, to_code);
-
-    f = fopen("rates_stub.json", "r");
-    /* if: comprueba !f antes de ejecutar esta rama. */
-    if (!f)
-        return 0;
-
-    r = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[r] = '\0';
-
-    p = strstr(buf, key);
-    /* if: comprueba !p antes de ejecutar esta rama. */
-    if (!p)
-        return 0;
-
-    p = strchr(p, ':');
-    /* if: comprueba !p antes de ejecutar esta rama. */
-    if (!p)
-        return 0;
-
-    char *end = NULL;
-    rate = strtod(p + 1, &end);
-    while (end && isspace((unsigned char)*end)) ++end;
-    if (!end || !isfinite(rate) || rate <= 0.0 || (*end != ',' && *end != '}'))
-        return 0;
-
-    *rate_out = rate;
-    return 1;
-}
 
 /*
  * Lightweight HTTP client to fetch exchange rates.
@@ -232,7 +184,7 @@ static int json_string_equals(const char *json, const char *field, const char *w
     char key[32];
     snprintf(key, sizeof(key), "\"%s\"", field);
     const char *p = strstr(json, key);
-    if (!p) return 0;
+    if (!p || strstr(p + strlen(key), key)) return 0;
     p += strlen(key);
     while (isspace((unsigned char)*p)) ++p;
     if (*p++ != ':') return 0;
@@ -242,49 +194,59 @@ static int json_string_equals(const char *json, const char *field, const char *w
     return strncmp(p, wanted, n) == 0 && p[n] == '"';
 }
 
-static int json_numeric_rate(const char *json, double *rate_out)
+static int json_numeric_rate_text(const char *json, char *out, size_t capacity)
 {
-    const char *p = strstr(json, "\"rate\"");
-    if (!p) return 0;
-    p += strlen("\"rate\"");
+    const char *key = "\"rate\"";
+    const char *p = strstr(json, key);
+    if (!p || strstr(p + strlen(key), key)) return 0;
+    p += strlen(key);
     while (isspace((unsigned char)*p)) ++p;
     if (*p++ != ':') return 0;
     while (isspace((unsigned char)*p)) ++p;
-    char *end = NULL;
-    double value = strtod(p, &end);
-    if (end == p || !isfinite(value) || value <= 0.0) return 0;
-    while (isspace((unsigned char)*end)) ++end;
-    if (*end != ',' && *end != '}') return 0;
-    *rate_out = value;
+
+    /* Preserve the original JSON numeric token instead of rounding a double. */
+    const char *begin = p;
+    if (*p < '0' || *p > '9') return 0;
+    if (*p == '0') ++p;
+    else while (*p >= '0' && *p <= '9') ++p;
+    if (*p == '.') {
+        ++p;
+        const char *fraction = p;
+        while (*p >= '0' && *p <= '9') ++p;
+        if (p == fraction) return 0;
+    }
+    if (*p == 'e' || *p == 'E') {
+        ++p;
+        if (*p == '+' || *p == '-') ++p;
+        const char *exponent = p;
+        while (*p >= '0' && *p <= '9') ++p;
+        if (p == exponent) return 0;
+    }
+    size_t length = (size_t)(p - begin);
+    while (isspace((unsigned char)*p)) ++p;
+    if ((*p != ',' && *p != '}') || length >= capacity || length > 128)
+        return 0;
+    char candidate[129];
+    memcpy(candidate, begin, length);
+    candidate[length] = '\0';
+
+    /* Validate positivity and exponent bounds via the exact arithmetic API. */
+    BigInt checked = {0};
+    int valid = convert_cents_decimal("0", candidate, &checked);
+    bigint_free(&checked);
+    if (!valid) return 0;
+    memcpy(out, candidate, length + 1);
     return 1;
 }
 
 /* funcion fetch_exchange_rate: contiene la logica principal de esta operacion. */
-int fetch_exchange_rate(const char *from, const char *to, double *rate_out)
+static int fetch_remote_decimal_rate(const char *from_code, const char *to_code,
+                                     char *text_out, size_t output_size)
 {
-    char from_code[8];
-    char to_code[8];
-    const char *source_mode;
-
-    /* if: comprueba !from || !to || !rate_out antes de ejecutar esta rama. */
-    if (!from || !to || !rate_out)
-        return 0;
-
-    /* if: comprueba !currency_to_iso_code(from, from_code, sizeof(from_code)) || antes de ejecutar esta rama. */
-    if (!currency_to_iso_code(from, from_code, sizeof(from_code)) ||
-        !currency_to_iso_code(to, to_code, sizeof(to_code)))
-        return 0;
-
-    if (strcmp(from_code, to_code) == 0) { *rate_out = 1.0; return 1; }
-    source_mode = getenv("PROGVORAZ_EXCHANGE_SOURCE");
-    /* if: comprueba source_mode != NULL && strcmp(source_mode, "stub") == 0 antes de ejecutar esta rama. */
-    if (source_mode != NULL && strcmp(source_mode, "stub") == 0)
-        return fetch_exchange_rate_from_stub(from_code, to_code, rate_out);
-
     CURL *curl = curl_easy_init();
     /* if: comprueba !curl antes de ejecutar esta rama. */
     if (!curl)
-        return fetch_exchange_rate_from_stub(from_code, to_code, rate_out);
+        return 0;
 
     char url[256];
     /* Frankfurter v2 serves reference rates without API credentials. */
@@ -307,35 +269,20 @@ int fetch_exchange_rate(const char *from, const char *to, double *rate_out)
     {
         curl_easy_cleanup(curl);
         free(chunk.data);
-        return fetch_exchange_rate_from_stub(from_code, to_code, rate_out);
+        return 0;
     }
 
-    double rate = 0.0;
     int verified = json_string_equals(chunk.data, "base", from_code) &&
         json_string_equals(chunk.data, "quote", to_code) &&
-        json_numeric_rate(chunk.data, &rate);
+        json_numeric_rate_text(chunk.data, text_out, output_size);
 
     curl_easy_cleanup(curl);
     free(chunk.data);
 
     if (!verified)
-        return fetch_exchange_rate_from_stub(from_code, to_code, rate_out);
+        return 0;
 
-    *rate_out = rate;
     return 1;
-}
-
-#else
-
-/* Fallback: read a local stub file `rates_stub.json` with a simple mapping.
- * Format example:
- * { "EUR_USD": 1.09, "USD_EUR": 0.917 }
- */
-
-/* funcion fetch_exchange_rate: contiene la logica principal de esta operacion. */
-int fetch_exchange_rate(const char *from, const char *to, double *rate_out)
-{
-    return fetch_exchange_rate_from_stub(from, to, rate_out);
 }
 
 #endif
@@ -404,19 +351,26 @@ int fetch_exchange_rate_decimal(const char *from, const char *to,
     const char *mode = getenv("PROGVORAZ_EXCHANGE_SOURCE");
     if (mode && strcmp(mode, "stub") == 0)
         return stub_decimal_text(source, destination, text_out, output_size);
-#if !defined(USE_LIBCURL)
-    /* Offline builds have no remote provider. Preserve all literal digits
-       even when PROGVORAZ_EXCHANGE_SOURCE was not explicitly configured. */
-    return stub_decimal_text(source, destination, text_out, output_size);
-#else
-    double rate = 0.0;
-    if (!fetch_exchange_rate(source, destination, &rate) || !isfinite(rate) || rate <= 0.0)
-        return 0;
-    /* Historical double-valued HTTP API: format a bounded decimal.
-       The deterministic stub case above never loses literal digits. */
-    int bytes = snprintf(text_out, output_size, "%.15g", rate);
-    return bytes > 0 && (size_t)bytes < output_size;
+#if defined(USE_LIBCURL)
+    if (fetch_remote_decimal_rate(source, destination, text_out, output_size))
+        return 1;
 #endif
+    /* Offline/fallback conversion must also preserve the original digits. */
+    return stub_decimal_text(source, destination, text_out, output_size);
+}
+
+// Legacy callers explicitly request a double; the exact CLI does not use it.
+int fetch_exchange_rate(const char *from, const char *to, double *rate_out)
+{
+    char text[129];
+    char *end = NULL;
+    if (!rate_out || !fetch_exchange_rate_decimal(from, to, text, sizeof(text)))
+        return 0;
+    double rate = strtod(text, &end);
+    if (!end || end == text || *end || !isfinite(rate) || rate <= 0.0)
+        return 0;
+    *rate_out = rate;
+    return 1;
 }
 
 int convert_cents_decimal(const char *amount_cents, const char *decimal_rate,
