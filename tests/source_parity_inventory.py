@@ -8,6 +8,7 @@ No source files are modified and the script uses only the Python standard librar
 import argparse
 from pathlib import Path
 import subprocess
+import math
 
 # Each entry lists one C file and the possible corresponding modules in each port.
 # Alternatives are ordered: prefer a separately extracted module over a combined file.
@@ -67,12 +68,45 @@ def cell(measurement, reference=None):
     return f"`{name}` ({lines:,} lines; {size:,} bytes{suffix})"
 
 
+def tracked_sources(root):
+    """Include every tracked native source/header and shared test script."""
+    output = subprocess.check_output(
+        ["git", "-C", str(root), "ls-files", "-z"]
+    ).decode("utf-8")
+    return sorted(
+        name for name in output.split("\0")
+        if name and (
+            Path(name).suffix in {".c", ".h", ".swift"}
+            or name.startswith("tests/") and Path(name).suffix in {".py", ".sh"}
+            or name.startswith("scripts/") and Path(name).suffix == ".sh"
+        )
+    )
+
+
+def deviation(reference, candidate, tolerance):
+    if candidate is None:
+        return "MISSING"
+    # Permit at least two lines of difference in very small headers.
+    allowance = max(2, math.ceil(reference[1] * tolerance / 100))
+    delta = candidate[1] - reference[1]
+    if abs(delta) <= allowance:
+        return f"WITHIN ({delta:+,})"
+    return f"OUTSIDE ({delta:+,})"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--c", type=Path, default=Path("."))
     parser.add_argument("--cpp", type=Path, required=True)
     parser.add_argument("--csharp", type=Path, required=True)
+    parser.add_argument("--cpp-tolerance", type=float, default=15)
+    parser.add_argument("--csharp-tolerance", type=float, default=25)
+    parser.add_argument("--strict", action="store_true",
+                        help="fail if any mapped source is outside the chosen line tolerance")
     args = parser.parse_args()
+    if not all(math.isfinite(x) and 0 <= x <= 100 for x in
+               (args.cpp_tolerance, args.csharp_tolerance)):
+        parser.error("tolerances must be finite percentages between 0 and 100")
     roots = (args.c, args.cpp, args.csharp)
     print("# Cross-language source inventory\n")
     for language, root in zip(("C", "C++", "C#"), roots):
@@ -80,18 +114,48 @@ def main():
     print("\nPhysical line counts include comments and blank lines. Ratios do not measure feature coverage.")
     print("Mappings identify related files, not certified equivalents. A shared file can appear in several rows.")
     print("C# uses native BigInteger and collection types; an unmapped custom implementation does not prove a missing capability.\n")
-    print("| C reference | C++ candidate | C# candidate |")
-    print("|---|---|---|")
-    for reference, cpp, cs in MODULES:
+    print(f"Line targets: C++ ±{args.cpp_tolerance:g}%; C# ±{args.csharp_tolerance:g}%; minimum tolerance two lines.")
+    print("The statuses are size diagnostics, not semantic test results. Missing and shared mappings remain visible.\n")
+    print("| C reference | C++ candidate | C++ size status | C# candidate | C# size status |")
+    print("|---|---|---|---|---|")
+    mappings = list(MODULES)
+    known = {item[0] for item in mappings}
+    for path in tracked_sources(args.c):
+        if path in known:
+            continue
+        cpp_path = str(Path(path).with_suffix(".cpp")) if path.endswith(".c") else path
+        mappings.append((path, (cpp_path,), (path,)))
+
+    counts = {"C++": {}, "C#": {}}
+    for reference, cpp, cs in mappings:
         c = measure(args.c, (reference,))
         if c is None:
             raise SystemExit(f"Reference module disappeared: {reference}")
-        print(f"| {cell(c)} | {cell(measure(args.cpp, cpp), c[1])} | {cell(measure(args.csharp, cs), c[1])} |")
+        cpp_measurement = measure(args.cpp, cpp)
+        cs_measurement = measure(args.csharp, cs)
+        cpp_status = deviation(c, cpp_measurement, args.cpp_tolerance)
+        cs_status = deviation(c, cs_measurement, args.csharp_tolerance)
+        for language, status in (("C++", cpp_status), ("C#", cs_status)):
+            key = status.split()[0]
+            counts[language][key] = counts[language].get(key, 0) + 1
+        print(f"| {cell(c)} | {cell(cpp_measurement, c[1])} | {cpp_status} | "
+              f"{cell(cs_measurement, c[1])} | {cs_status} |")
+
+    print("\n## Size-target summary\n")
+    for language, values in counts.items():
+        print(f"- {language}: {values.get('WITHIN', 0)} within target, "
+              f"{values.get('OUTSIDE', 0)} outside target, {values.get('MISSING', 0)} missing.")
 
     print("\n## Additional C# modules to review for cross-cutting features\n")
     for path in sorted(args.csharp.glob("ProgVorazCs.Core/*.cs")):
         name = path.relative_to(args.csharp).as_posix()
         print(f"- {cell(measure(args.csharp, (name,)))}")
+
+    if args.strict and any(
+        values.get("OUTSIDE", 0) or values.get("MISSING", 0)
+        for values in counts.values()
+    ):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
