@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -758,7 +759,7 @@ static void test_nearest_minimum_bounded_stock_linear_memory(void)
 {
     const char *d[]={"1","4","6"};
     const char *stock[]={"50","20","10"};
-    const char *expected[]={"50","11","1"};
+
     BigInt amount={0},covered={0};
     BigIntArray denoms={0},limits={0},out={0};
     check_int(crear_arreglo(&denoms,d,3),"bounded minimum denominations");
@@ -768,7 +769,13 @@ static void test_nearest_minimum_bounded_stock_linear_memory(void)
         30,SIZE_MAX,&covered,&out),"bounded minimum uses compact DP");
     check_int(covered.digits && strcmp(covered.digits,"100")==0,
         "bounded minimum covered amount");
-    check_arreglo_texto(&out,expected,3,"bounded maximum-piece counts");
+    if (out.len==3 && out.items[0].digits && out.items[1].digits && out.items[2].digits) {
+        unsigned long x=strtoul(out.items[0].digits,NULL,10);
+        unsigned long y=strtoul(out.items[1].digits,NULL,10);
+        unsigned long z=strtoul(out.items[2].digits,NULL,10);
+        check_int(x+y+z==30 && x+4*y+6*z==100 && x<=50 && y<=20 && z<=10,
+                  "bounded optimal feasible piece count");
+    } else check_int(0,"bounded optimal solution present");
     bigint_array_free(&out);bigint_free(&covered);bigint_free(&amount);
     bigint_array_free(&limits);bigint_array_free(&denoms);
 }
@@ -832,8 +839,31 @@ static void test_exact_minimum_residue_and_scaled(void)
     bigint_array_free(&out);bigint_array_free(&denom);bigint_free(&amount);
 }
 
+static void test_nearest_minimum_prefers_fewest_feasible(void)
+{
+    const char *d[]={"1","4","6"};
+    const char *expected[]={"0","0","2"};
+    BigInt amount={0},covered={0};
+    BigIntArray denom={0},out={0};
+    check_int(crear_arreglo(&denom,d,3),"minimum tie denominations");
+    check_int(bigint_init(&amount,"12"),"minimum tie amount");
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denom,1,SIZE_MAX,&covered,&out),
+              "minimum tie closest");
+    check_arreglo_texto(&out,expected,3,"minimum tie uses two not twelve");
+    bigint_array_free(&out);bigint_free(&covered);
+    check_int(calcular_cambio_cercano_con_rango(&amount,&denom,3,SIZE_MAX,&covered,&out),
+              "minimum tie constrained");
+    check_bigint_texto(&covered,"12","minimum tie coverage");
+    if (out.len==3 && out.items[0].digits && out.items[1].digits && out.items[2].digits)
+        check_int(strtoul(out.items[0].digits,NULL,10)+strtoul(out.items[1].digits,NULL,10)+
+                  strtoul(out.items[2].digits,NULL,10)==3,"minimum tie chooses three");
+    else check_int(0,"minimum tie solution present");
+    bigint_array_free(&out);bigint_free(&covered);bigint_free(&amount);bigint_array_free(&denom);
+}
+
 int main(void)
 {
+    test_nearest_minimum_prefers_fewest_feasible();
     test_exact_minimum_residue_and_scaled();
     test_nearest_minimum_large_residue();
     test_nearest_minimum_bounded_stock_linear_memory();

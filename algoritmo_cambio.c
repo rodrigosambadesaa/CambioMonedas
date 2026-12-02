@@ -498,6 +498,8 @@ static int calcular_dp_ilimitado_rango(const BigInt *monto,
 
     stride = amount + 1;
     estados = (max_monedas + 1) * stride;
+    if (estados > SIZE_MAX / sizeof(size_t))
+        goto cleanup;
 
     alcanzable = (unsigned char *)calloc(estados, sizeof(unsigned char));
     prev_monto = (size_t *)malloc(estados * sizeof(size_t));
@@ -778,6 +780,8 @@ static int calcular_dp_stock_rango(const BigInt *monto,
 
     stride = amount + 1;
     estados = (max_monedas + 1) * stride;
+    if (estados > SIZE_MAX / sizeof(size_t))
+        goto cleanup;
 
     alcanzable = (unsigned char *)calloc(estados, sizeof(unsigned char));
     prev_k = (size_t *)malloc(estados * sizeof(size_t));
@@ -1054,6 +1058,8 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto,
 
     stride = amount + 1;
     estados = (max_monedas + 1) * stride;
+    if (estados > SIZE_MAX / sizeof(size_t))
+        goto cleanup;
 
     alcanzable = (unsigned char *)calloc(estados, sizeof(unsigned char));
     prev_monto = (size_t *)malloc(estados * sizeof(size_t));
@@ -1444,6 +1450,8 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto,
 
     stride = amount + 1;
     estados = (max_monedas + 1) * stride;
+    if (estados > SIZE_MAX / sizeof(size_t))
+        goto cleanup;
 
     alcanzable = (unsigned char *)calloc(estados, sizeof(unsigned char));
     prev_k = (size_t *)malloc(estados * sizeof(size_t));
@@ -2806,6 +2814,59 @@ fin:
     return ok;
 }
 
+/* A maximum-piece witness certifies coverage, not the minimum feasible
+ * number of pieces. Refine at that SAME amount, never reducing coverage.
+ * If the unrestricted minimum misses the lower bound, try the exact range
+ * only when its allocation and work are bounded. Retain the valid witness
+ * when refinement is outside the budget. */
+static size_t contar_piezas_dp(const BigIntArray *plan,size_t cap)
+{
+    size_t total=0;
+    for (size_t i=0;i<plan->len;++i) {
+        size_t count=0;
+        if (!bigint_a_size_limitado(&plan->items[i],cap-total,&count))
+            return SIZE_MAX;
+        total+=count;
+    }
+    return total;
+}
+
+static void refinar_minimo_cercano(const BigIntArray *denom,
+        const BigIntArray *stock,size_t covered,size_t minimum,
+        BigIntArray *solution)
+{
+    const size_t budget=1000000;
+    size_t upper=contar_piezas_dp(solution,covered);
+    if (upper==SIZE_MAX || upper<=minimum) return;
+    if (stock && denom->len>budget/(covered+1)) return;
+    BigInt amount={0};
+    BigIntArray plan={0};
+    if (!size_a_bigint(covered,&amount)) return;
+    int status=stock?calcular_dp_stock(&amount,denom,stock,&plan):
+                     calcular_dp_ilimitado(&amount,denom,&plan);
+    if (status==DP_OK) {
+        size_t count=contar_piezas_dp(&plan,covered);
+        if (count!=SIZE_MAX && count>=minimum && count<upper) {
+            bigint_array_free(solution);*solution=plan;
+            bigint_free(&amount);return;
+        }
+    }
+    bigint_array_free(&plan);
+    /* There is already a feasible upper witness. Only strictly better
+       candidates need to be searched; cap states and estimated transitions. */
+    if (upper<=budget/(covered+1) &&
+        denom->len<=32 && (!stock || upper*(covered+1)<=budget/8)) {
+        status=stock?calcular_dp_stock_rango(&amount,denom,stock,minimum,upper-1,&plan):
+                     calcular_dp_ilimitado_rango(&amount,denom,minimum,upper-1,&plan);
+        if (status==DP_OK) {
+            bigint_array_free(solution);*solution=plan;
+            plan=(BigIntArray){0};
+        }
+        bigint_array_free(&plan);
+    }
+    bigint_free(&amount);
+}
+
 /* funcion calcular_cambio_cercano_con_rango: contiene la logica principal de esta operacion. */
 /* For a smallest coin m, every representation of S has
  * m*pieces = S - sum(d-m). Minimize this nonnegative penalty over residues
@@ -2982,6 +3043,7 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto,
             {
                 if (dp != DP_OK)
                     return 0;
+                refinar_minimo_cercano(denominaciones,NULL,cubierto_size,min_monedas,solucion);
                 if (!size_a_bigint(cubierto_size,monto_cubierto))
                 {
                     bigint_array_free(solucion);
@@ -3106,6 +3168,7 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto,
             {
                 if (dp != DP_OK)
                     return 0;
+                refinar_minimo_cercano(denominaciones,stock,cubierto_size,min_monedas,solucion);
                 if (!size_a_bigint(cubierto_size,monto_cubierto))
                 {
                     bigint_array_free(solucion);
