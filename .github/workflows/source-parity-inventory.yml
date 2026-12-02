@@ -1,0 +1,34 @@
+name: Cross-language source inventory
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: rodrigosambadesaa/CambioMonedasCpp
+          ref: main
+          path: .ci/ports/cpp
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: rodrigosambadesaa/CambioMonedasCSharp
+          ref: main
+          path: .ci/ports/csharp
+          persist-credentials: false
+      - name: Record line and byte counts with exact source revisions
+        run: |
+          python3 tests/source_parity_inventory.py --cpp .ci/ports/cpp --csharp .ci/ports/csharp > source-inventory.md
+          cat source-inventory.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-inventory
+          path: source-inventory.md
