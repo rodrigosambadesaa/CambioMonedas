@@ -85,6 +85,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           printf "limitado\neuro\ncalcular\n30\nsalir\n" | ./progvoraz_gui
+          python3 tests/test_gui_portable_conversion.py ./progvoraz_gui
 
       - name: Smoke test English CLI (Linux)
         if: runner.os == 'Linux'
@@ -115,6 +116,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           printf "limitado\neuro\ncalcular\n30\nsalir\n" | ./progvoraz_gui_portable
+          python3 tests/test_gui_portable_conversion.py ./progvoraz_gui_portable
 
       - name: Smoke test English CLI (macOS)
         if: runner.os == 'macOS'
