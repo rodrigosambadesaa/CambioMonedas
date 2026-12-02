@@ -58,4 +58,22 @@ assert missing_amount.returncode != 0, "Missing --convert amount should be rejec
 
 result = invoke("EUR", "JPY", "100")
 assert result.returncode != 0, "An absent EUR/JPY rate must never be fabricated."
+# Preserve digits beyond the precision of double or System.Decimal.
+import shutil
+import tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory(prefix="c-exact-rate-") as tmp:
+    work = Path(tmp)
+    for filename in ("monedas.txt", "stock.txt"):
+        shutil.copy2(filename, work / filename)
+    literal = "1." + "0" * 39 + "1"
+    (work / "rates_stub.json").write_text('{"EUR_USD":' + literal + '}', encoding="utf-8")
+    amount = 10**40
+    command = [str(Path(part).resolve()) if Path(part).exists() else part for part in base]
+    result = subprocess.run([*command, "--convert", "EUR", "USD", str(amount)],
+                            cwd=work, env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    found = re.search(r"Destino=(\d+)", result.stdout)
+    assert found and int(found.group(1)) == amount + 1, (result.stdout, result.stderr)
+
 print("PASS: decimal stub conversions, 64-bit overflow regressions, half-up rounding and strict inputs")

@@ -374,6 +374,11 @@ static int stub_decimal_text(const char *from, const char *to,
         ++p;
     }
     if (digits == 0 || p == begin || p[-1] == '.' || *begin == '.') return 0;
+    if (*begin == '0' && begin + 1 < p && begin[1] != '.') return 0;
+    int nonzero = 0;
+    for (const char *q = begin; q < p; ++q)
+        if (*q >= '1' && *q <= '9') nonzero = 1;
+    if (!nonzero) return 0;
     size_t length = (size_t)(p - begin);
     while (isspace((unsigned char)*p)) ++p;
     if (*p != ',' && *p != '}') return 0;
@@ -399,6 +404,11 @@ int fetch_exchange_rate_decimal(const char *from, const char *to,
     const char *mode = getenv("PROGVORAZ_EXCHANGE_SOURCE");
     if (mode && strcmp(mode, "stub") == 0)
         return stub_decimal_text(source, destination, text_out, output_size);
+#if !defined(USE_LIBCURL)
+    /* Offline builds have no remote provider. Preserve all literal digits
+       even when PROGVORAZ_EXCHANGE_SOURCE was not explicitly configured. */
+    return stub_decimal_text(source, destination, text_out, output_size);
+#else
     double rate = 0.0;
     if (!fetch_exchange_rate(source, destination, &rate) || !isfinite(rate) || rate <= 0.0)
         return 0;
@@ -406,6 +416,7 @@ int fetch_exchange_rate_decimal(const char *from, const char *to,
        The deterministic stub case above never loses literal digits. */
     int bytes = snprintf(text_out, output_size, "%.15g", rate);
     return bytes > 0 && (size_t)bytes < output_size;
+#endif
 }
 
 int convert_cents_decimal(const char *amount_cents, const char *decimal_rate,
