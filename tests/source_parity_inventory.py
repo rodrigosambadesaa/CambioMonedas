@@ -28,8 +28,8 @@ MODULES = [
     ("moneda_gestion.h", ("moneda_gestion.h",), ("ProgVorazCs.Core/CurrencyData.cs",)),
     ("exchange_api.c", ("exchange_api.cpp",), ("ProgVorazCs.Core/ExchangeRates.cs",)),
     ("exchange_api.h", ("exchange_api.h",), ("ProgVorazCs.Core/ExchangeRates.cs",)),
-    ("csv_io.c", ("csv_io.cpp",), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
-    ("csv_io.h", ("csv_io.h",), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
+    ("csv_io.c", ("csv_io.cpp",), ("ProgVorazCs.Core/CsvIo.cs", "ProgVorazCs.Core/BatchCli.cs")),
+    ("csv_io.h", ("csv_io.h",), ("ProgVorazCs.Core/CsvIo.cs", "ProgVorazCs.Core/BatchCli.cs")),
     ("json_io.c", ("json_io.cpp",), ("ProgVorazCs.Core/PortableServices.cs",)),
     ("json_io.h", ("json_io.h",), ("ProgVorazCs.Core/PortableServices.cs",)),
     ("gui_launcher.c", ("gui_launcher.cpp",), ("ProgVorazCs.Console/gui_portable.cs",)),
@@ -38,10 +38,10 @@ MODULES = [
     ("gui_window.c", ("gui_window.cpp",), ("ProgVorazCs.Gui/Form1.cs",)),
     ("vector_dinamico.c", ("vector_dinamico.cpp",), ()),
     ("vector_dinamico.h", ("vector_dinamico.h",), ()),
-    ("logger.c", ("logger.cpp",), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
-    ("logger.h", ("logger.h",), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
-    ("progvoraz_locale.c", ("progvoraz_locale.cpp",), ("ProgVorazCs.Core/TextKey.cs",)),
-    ("progvoraz_locale.h", ("progvoraz_locale.h",), ("ProgVorazCs.Core/TextKey.cs",)),
+    ("logger.c", ("logger.cpp",), ("ProgVorazCs.Core/DiagnosticLogger.cs", "ProgVorazCs.Core/BatchCli.cs")),
+    ("logger.h", ("logger.h",), ("ProgVorazCs.Core/DiagnosticLogger.cs", "ProgVorazCs.Core/BatchCli.cs")),
+    ("progvoraz_locale.c", ("progvoraz_locale.cpp",), ("ProgVorazCs.Core/ProgVorazLocale.cs", "ProgVorazCs.Core/TextKey.cs")),
+    ("progvoraz_locale.h", ("progvoraz_locale.h",), ("ProgVorazCs.Core/ProgVorazLocale.cs", "ProgVorazCs.Core/TextKey.cs")),
 ]
 
 
@@ -64,7 +64,7 @@ def cell(measurement, reference=None):
     if measurement is None:
         return "Not mapped / missing"
     name, lines, size = measurement
-    suffix = f"; {lines / reference * 100:.0f}% lines" if reference else ""
+    suffix = f"; {lines / reference[1] * 100:.0f}% lines; {size / reference[2] * 100:.0f}% bytes" if reference and reference[1] and reference[2] else ""
     return f"`{name}` ({lines:,} lines; {size:,} bytes{suffix})"
 
 
@@ -138,8 +138,8 @@ def main():
         for language, status in (("C++", cpp_status), ("C#", cs_status)):
             key = status.split()[0]
             counts[language][key] = counts[language].get(key, 0) + 1
-        print(f"| {cell(c)} | {cell(cpp_measurement, c[1])} | {cpp_status} | "
-              f"{cell(cs_measurement, c[1])} | {cs_status} |")
+        print(f"| {cell(c)} | {cell(cpp_measurement, c)} | {cpp_status} | "
+              f"{cell(cs_measurement, c)} | {cs_status} |")
 
     print("\n## Size-target summary\n")
     for language, values in counts.items():
