@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <limits.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include "bigint.h"
@@ -333,30 +334,42 @@ int bigint_multiply(const BigInt *a, const BigInt *b, BigInt *out)
 
     la = strlen(a->digits);
     lb = strlen(b->digits);
-    n = la + lb;
 
-    acc = (int *)calloc(n, sizeof(int));
-    /* if: comprueba acc == NULL antes de ejecutar esta rama. */
+    /* A product of la and lb decimal digits needs at most la + lb digits.
+       Check both the terminator and the accumulator allocation before doing
+       any addition or multiplication in size_t. On failure, out stays intact. */
+    if (la > SIZE_MAX - lb || la + lb == SIZE_MAX)
+        return 0;
+    n = la + lb;
+    if (n > SIZE_MAX / sizeof(*acc))
+        return 0;
+
+    acc = (int *)calloc(n, sizeof(*acc));
     if (acc == NULL)
         return 0;
 
-    /* for: itera segun size_t i = 0; i < la; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < la; i++)
+    /* Schoolbook multiplication with immediate carry propagation.
+       Each accumulator cell is always in [0,9]. Each inner iteration
+       sums a digit product (<=81), a stored digit (<=9) and carry (<=9).
+       Thus the maximum intermediate value is 99 regardless of input length.
+       The earlier delayed-carry algorithm could overflow int for huge inputs.
+       Iterate least significant digits first, preserving the decimal layout. */
+    for (size_t i = la; i > 0; --i)
     {
-        int da = a->digits[la - 1 - i] - '0';
-        /* for: itera segun size_t j = 0; j < lb; j++ para recorrer el bloque. */
-        for (size_t j = 0; j < lb; j++)
+        int da = a->digits[i - 1] - '0';
+        int carry = 0;
+        for (size_t k = lb; k > 0; --k)
         {
-            int db = b->digits[lb - 1 - j] - '0';
-            acc[n - 1 - (i + j)] += da * db;
+            size_t index = i + k - 1;
+            int db = b->digits[k - 1] - '0';
+            int current = acc[index] + da * db + carry;
+            acc[index] = current % 10;
+            carry = current / 10;
         }
-    }
 
-    /* for: itera segun size_t k = n - 1; k > 0; k-- para recorrer el bloque. */
-    for (size_t k = n - 1; k > 0; k--)
-    {
-        acc[k - 1] += acc[k] / 10;
-        acc[k] %= 10;
+        /* Earlier rows never write to i-1, so this cell is still zero.
+           The next row consumes it during its own inner loop. */
+        acc[i - 1] = carry;
     }
 
     tmp = (char *)malloc(n + 1);
@@ -401,7 +414,7 @@ int bigint_divmod(const BigInt *a, const BigInt *b, BigInt *quotient, BigInt *re
     int ok = 0;
 
     /* if: comprueba a == NULL || b == NULL || quotient == NULL || remainder == NULL antes de ejecutar esta rama. */
-    if (a == NULL || b == NULL || quotient == NULL || remainder == NULL)
+    if (a == NULL || b == NULL || quotient == NULL || remainder == NULL || quotient == remainder)
         return 0;
     /* if: comprueba a->digits == NULL || b->digits == NULL antes de ejecutar esta rama. */
     if (a->digits == NULL || b->digits == NULL)
