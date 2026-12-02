@@ -89,7 +89,7 @@ int export_stock_json(const char *rutaJson)
         }
 
         /* Filtrar entradas inconsistentes antes de escribir un objeto JSON. */
-        if (denom.len == 0 || denom.len != stock.len ||
+        if (!validar_vectores_moneda(&denom, &stock) ||
             strspn(claves[i], "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != strlen(claves[i]))
         {
             bigint_array_free(&denom);
