@@ -18,8 +18,8 @@ MODULES = [
     ("app_console.h", ("app_console.h",), ("ProgVorazCs.Console/app_console.cs",)),
     ("algoritmo_cambio.c", ("algoritmo_cambio.cpp",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
     ("algoritmo_cambio.h", ("algoritmo_cambio.h",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
-    ("bigint.c", ("bigint.cpp",), ()),
-    ("bigint.h", ("bigint.h",), ()),
+    ("bigint.c", ("bigint.cpp",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
+    ("bigint.h", ("bigint.h",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
     ("batch_cli.c", ("batch_cli.cpp", "portable_cli.cpp"), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
     ("batch_cli.h", ("batch_cli.h", "portable_cli.h"), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
     ("server_http.c", ("server_http.cpp", "portable_cli.cpp"), ("ProgVorazCs.Core/LocalHttpServer.cs",)),
@@ -68,19 +68,28 @@ def cell(measurement, reference=None):
     return f"`{name}` ({lines:,} lines; {size:,} bytes{suffix})"
 
 
-def tracked_sources(root):
-    """Include every tracked native source/header and shared test script."""
+def tracked_files(root):
+    """Enumerate all tracked paths, including documentation and configuration."""
     output = subprocess.check_output(
         ["git", "-C", str(root), "ls-files", "-z"]
     ).decode("utf-8")
-    return sorted(
-        name for name in output.split("\0")
-        if name and (
-            Path(name).suffix in {".c", ".h", ".swift"}
-            or name.startswith("tests/") and Path(name).suffix in {".py", ".sh"}
-            or name.startswith("scripts/") and Path(name).suffix == ".sh"
-        )
-    )
+    return sorted(name for name in output.split("\0") if name)
+
+
+def is_generated_or_binary(root, name):
+    """Historical compiled objects, IDE build products and generated reports
+    are inventoried by bytes, but not assigned a source-line target."""
+    path = Path(name)
+    if name.startswith(("build/", "dist/")) or path.suffix in {".o", ".exe", ".stackdump"}:
+        return True
+    if name in {"reporte_global.txt", "stock_out.json", "tests/sample_batch_out.csv"}:
+        return True
+    return b"\0" in (root / name).read_bytes()[:8192]
+
+
+def counterpart_candidates(path):
+    cpp = str(Path(path).with_suffix(".cpp")) if path.endswith(".c") else path
+    return (cpp,), (path,)
 
 
 def deviation(reference, candidate, tolerance):
@@ -113,18 +122,23 @@ def main():
         print(f"- {language}: `{revision(root)}`")
     print("\nPhysical line counts include comments and blank lines. Ratios do not measure feature coverage.")
     print("Mappings identify related files, not certified equivalents. A shared file can appear in several rows.")
-    print("C# uses native BigInteger and collection types; an unmapped custom implementation does not prove a missing capability.\n")
+    print("C# uses native BigInteger and collection types; an unmapped custom implementation does not prove a missing capability.")
+    print("All tracked C files are inventoried. Generated/binary files have byte counts only; configuration and documentation have ordinary text targets.\n")
     print(f"Line targets: C++ ±{args.cpp_tolerance:g}%; C# ±{args.csharp_tolerance:g}%; minimum tolerance two lines.")
     print("The statuses are size diagnostics, not semantic test results. Missing and shared mappings remain visible.\n")
     print("| C reference | C++ candidate | C++ size status | C# candidate | C# size status |")
     print("|---|---|---|---|---|")
     mappings = list(MODULES)
     known = {item[0] for item in mappings}
-    for path in tracked_sources(args.c):
+    generated = []
+    for path in tracked_files(args.c):
         if path in known:
             continue
-        cpp_path = str(Path(path).with_suffix(".cpp")) if path.endswith(".c") else path
-        mappings.append((path, (cpp_path,), (path,)))
+        if is_generated_or_binary(args.c, path):
+            generated.append(path)
+            continue
+        cpp, cs = counterpart_candidates(path)
+        mappings.append((path, cpp, cs))
 
     counts = {"C++": {}, "C#": {}}
     for reference, cpp, cs in mappings:
@@ -145,6 +159,29 @@ def main():
     for language, values in counts.items():
         print(f"- {language}: {values.get('WITHIN', 0)} within target, "
               f"{values.get('OUTSIDE', 0)} outside target, {values.get('MISSING', 0)} missing.")
+
+    print("\n## Generated and binary files (bytes only; excluded from source targets)\n")
+    print("| C reference | C bytes | C++ bytes | C# bytes |")
+    print("|---|---:|---:|---:|")
+    for path in generated:
+        values = []
+        for root in (args.c, args.cpp, args.csharp):
+            file = root / path
+            values.append(f"{file.stat().st_size:,}" if file.is_file() else "Missing")
+        print(f"| `{path}` | " + " | ".join(values) + " |")
+
+    print("\n## Additional modules and files in each port\n")
+    for language, root, index in (("C++", args.cpp, 1), ("C#", args.csharp, 2)):
+        known_candidates = {candidate for mapping in mappings for candidate in mapping[index]}
+        known_candidates.update(generated)
+        print(f"### {language}")
+        for path in tracked_files(root):
+            if path not in known_candidates:
+                file = root / path
+                if is_generated_or_binary(root, path):
+                    print(f"- `{path}` ({file.stat().st_size:,} bytes; generated/binary)")
+                else:
+                    print(f"- {cell(measure(root, (path,)))}")
 
     print("\n## Additional C# modules to review for cross-cutting features\n")
     for path in sorted(args.csharp.glob("ProgVorazCs.Core/*.cs")):
