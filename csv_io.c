@@ -13,7 +13,7 @@ int csv_write_row(FILE *fp, const char **cols, size_t ncols)
     for (size_t i = 0; i < ncols; i++)
     {
         /* if: comprueba fputs(cols[i], fp) == EOF antes de ejecutar esta rama. */
-        if (fputs(cols[i], fp) == EOF)
+        if (cols[i] == NULL || fputs(cols[i], fp) == EOF)
             return 0;
         /* if: comprueba i + 1 < ncols antes de ejecutar esta rama. */
         if (i + 1 < ncols)

@@ -118,7 +118,10 @@ int export_stock_json(const char *rutaJson)
     }
 
     fprintf(fp, "\n  ]\n}\n");
-    if (ferror(fp) || fclose(fp) != 0)
+    /* Always close the stream, even if an earlier write already failed. */
+    int write_failed = ferror(fp);
+    int close_failed = fclose(fp) != 0;
+    if (write_failed || close_failed)
     {
         remove(ruta);
         return 0;
