@@ -4,24 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Validate the loaded arrays, not a second potentially different file read. */
-static int valid_stock_snapshot(const BigIntArray *denom, const BigIntArray *stock)
-{
-    if (!denom || !stock || !denom->items || !stock->items ||
-        denom->len == 0 || denom->len != stock->len)
-        return 0;
-
-    for (size_t i = 0; i < denom->len; ++i)
-    {
-        if (!denom->items[i].digits || !stock->items[i].digits ||
-            bigint_is_zero(&denom->items[i]))
-            return 0;
-        if (i != 0 && bigint_compare(&denom->items[i - 1], &denom->items[i]) <= 0)
-            return 0;
-    }
-    return 1;
-}
-
 /* funcion export_stock_json: contiene la logica principal de esta operacion. */
 int export_stock_json(const char *rutaJson)
 {
@@ -107,7 +89,7 @@ int export_stock_json(const char *rutaJson)
         }
 
         /* Filtrar entradas inconsistentes antes de escribir un objeto JSON. */
-        if (!valid_stock_snapshot(&denom, &stock) ||
+        if (!validar_vectores_moneda(&denom, &stock) ||
             strspn(claves[i], "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != strlen(claves[i]))
         {
             bigint_array_free(&denom);

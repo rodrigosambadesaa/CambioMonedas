@@ -30,6 +30,9 @@ int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock);
  */
 int validar_consistencia_moneda(const char *nombreMoneda);
 
+/* Valida las mismas matrices cargadas que se van a utilizar o exportar. */
+int validar_vectores_moneda(const BigIntArray *denom, const BigIntArray *stock);
+
 /*
  * Crea una copia completa del archivo stock.txt en la ruta indicada.
  * Si rutaSnapshot es NULL o vacia, usa "stock_snapshot.txt".

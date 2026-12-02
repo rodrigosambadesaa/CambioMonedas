@@ -503,6 +503,26 @@ int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
 }
 
 /* funcion validar_consistencia_moneda: contiene la logica principal de esta operacion. */
+/* Validate the exact arrays already loaded by the caller. This avoids
+ * validating a different stock version from the one used by an exporter.
+ */
+int validar_vectores_moneda(const BigIntArray *denom, const BigIntArray *stock)
+{
+    if (!denom || !stock || !denom->items || !stock->items ||
+        denom->len == 0 || denom->len != stock->len)
+        return 0;
+
+    for (size_t i = 0; i < denom->len; ++i)
+    {
+        if (!denom->items[i].digits || !stock->items[i].digits ||
+            bigint_is_zero(&denom->items[i]))
+            return 0;
+        if (i != 0 && bigint_compare(&denom->items[i - 1], &denom->items[i]) <= 0)
+            return 0;
+    }
+    return 1;
+}
+
 int validar_consistencia_moneda(const char *nombreMoneda)
 {
     BigIntArray denom = {0};
@@ -521,19 +541,7 @@ int validar_consistencia_moneda(const char *nombreMoneda)
     if (!cargar_stock_moneda(nombreMoneda, &stock))
         goto fin;
 
-    /* if: comprueba denom.len != stock.len || denom.len == 0 antes de ejecutar esta rama. */
-    if (denom.len != stock.len || denom.len == 0)
-        goto fin;
-
-    /* for: itera segun size_t i = 1; i < denom.len; i++ para recorrer el bloque. */
-    for (size_t i = 1; i < denom.len; i++)
-    {
-        /* if: comprueba bigint_compare(&denom.items[i - 1], &denom.items[i]) <= 0 antes de ejecutar esta rama. */
-        if (bigint_compare(&denom.items[i - 1], &denom.items[i]) <= 0)
-            goto fin;
-    }
-
-    ok = 1;
+    ok = validar_vectores_moneda(&denom, &stock);
 
 fin:
     bigint_array_free(&denom);
