@@ -110,6 +110,16 @@ def main():
                 task.result()
         assert parse(stock) == {"euro": [huge] * 3, "dolar": [77] * 3}
 
+        # Concurrent updates to the SAME denomination must accumulate.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(run, executable, root, "euro", 1, "--increment")
+                       for _ in range(24)]
+            for task in concurrent.futures.as_completed(futures):
+                task.result()
+        assert parse(stock) == {"euro": [huge + 24, huge, huge], "dolar": [77] * 3}
+        run(executable, root, "euro", 24, "--decrement")
+        assert parse(stock) == {"euro": [huge] * 3, "dolar": [77] * 3}
+
         before = stock.read_bytes()
         run(executable, root, "euro", 123, "--short")
         assert stock.read_bytes() == before, "Invalid denomination count changed stock"

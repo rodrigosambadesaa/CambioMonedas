@@ -1880,52 +1880,15 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba esSuma antes de ejecutar esta rama. */
-            if (esSuma)
-            {
-
-                /* if: comprueba !bigint_add(&stock.items[idxDen], &delta, &nuevo) antes de ejecutar esta rama. */
-                if (!bigint_add(&stock.items[idxDen], &delta, &nuevo))
-                {
-                    printf("%s\n", TR("No se pudo sumar stock.", "Could not add stock."));
-                    bigint_free(&delta);
-                    bigint_free(&nuevo);
-                    continue;
-                }
-            }
-            else
-            {
-
-                /* if: comprueba bigint_compare(&stock.items[idxDen], &delta) < 0 || !bigint_subtract(... antes de ejecutar esta rama. */
-                if (bigint_compare(&stock.items[idxDen], &delta) < 0 || !bigint_subtract(&stock.items[idxDen], &delta, &nuevo))
-                {
-                    printf("%s\n", TR("No se pudo quitar stock (insuficiente o error).",
-                                      "Could not remove stock (insufficient stock or error)."));
-                    bigint_free(&delta);
-                    bigint_free(&nuevo);
-                    continue;
-                }
-            }
-
-            /* if: comprueba !bigint_array_set(&stock, idxDen, &nuevo) antes de ejecutar esta rama. */
-            if (!bigint_array_set(&stock, idxDen, &nuevo))
-            {
-                printf("%s\n", TR("No se pudo aplicar cambio en memoria.", "Could not apply the change in memory."));
-                bigint_free(&delta);
-                bigint_free(&nuevo);
-                continue;
-            }
-
-            /* if: comprueba !actualizar_stock_moneda(monedas[idxMoneda], &stock) antes de ejecutar esta rama. */
-            if (!actualizar_stock_moneda(monedas[idxMoneda], &stock))
-                printf("%s\n", TR("No se pudo persistir stock en archivo.", "Could not persist the stock to file."));
+            if (!ajustar_stock_moneda_transaccional(monedas[idxMoneda], idxDen,
+                                                    &delta, esSuma, &stock))
+                printf("%s\n", TR("Inventario insuficiente o error al guardar.",
+                                  "Insufficient inventory or write error."));
             else
             {
                 registrar_historialf("Admin %s (portable) | Moneda=%s | Denom=%s c | Cantidad=%s",
-                                     esSuma ? "ANADIR" : "QUITAR",
-                                     monedas[idxMoneda],
-                                     denom.items[idxDen].digits,
-                                     delta.digits);
+                                     esSuma ? "ANADIR" : "QUITAR", monedas[idxMoneda],
+                                     denom.items[idxDen].digits, delta.digits);
                 printf("%s\n", TR("Stock actualizado correctamente.", "Stock updated successfully."));
             }
 

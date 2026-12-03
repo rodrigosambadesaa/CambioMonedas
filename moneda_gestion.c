@@ -258,9 +258,8 @@ int cargar_stock_moneda(const char *nombreMoneda, BigIntArray *resultado)
 /* actualizar_stock_moneda: Funcion que reescribe stock.txt mediante temporal para evitar corrupcion parcial.
 Explicación del algoritmo: Se lee todo el archivo stock.txt en memoria, se busca la moneda a actualizar, se reemplazan sus lineas de stock por las nuevas, y luego se escribe todo en un archivo temporal. Finalmente, se renombra el temporal al original. */
 /* funcion actualizar_stock_moneda: contiene la logica principal de esta operacion. */
-int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
+static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntArray *stock)
 {
-    StockWriteLock lock;
     BigIntArray denominaciones = {0};
     FILE *archivoLectura;
     FILE *archivoTemporal = NULL;
@@ -283,13 +282,12 @@ int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
         return 0;
     int expected = denominaciones.len == stock->len;
     bigint_array_free(&denominaciones);
-    if (!expected || !acquire_stock_write_lock(&lock))
+    if (!expected)
         return 0;
 
     archivoLectura = fopen(rutaStock, "r");
     if (archivoLectura == NULL)
     {
-        release_stock_write_lock(&lock);
         return 0;
     }
 
@@ -329,6 +327,8 @@ int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
         }
         totalLineas++;
     }
+
+    if (ferror(archivoLectura)) ok = 0;
 
     /* Fase de modificación: busca y altera las lineas del stock de la moneda si no hubo errores previos. */
     /* if: comprueba ok antes de ejecutar esta rama. */
@@ -408,7 +408,6 @@ int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
         for (i = 0; i < totalLineas; i++)
             free(lineas[i]);
         fclose(archivoLectura);
-        release_stock_write_lock(&lock);
         return 0;
     }
 
@@ -498,8 +497,72 @@ int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
     if (archivoTemporal != NULL)
         fclose(archivoTemporal);
 
-    release_stock_write_lock(&lock);
     return (ok && actualizado) ? 1 : 0;
+}
+
+
+/* Whole-vector replacement remains available to callers that intentionally
+ * replace a snapshot. All read-modify-write operations must use the
+ * transactional APIs below so they do not overwrite another writer's change.
+ */
+int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
+{
+    StockWriteLock lock;
+    if (!acquire_stock_write_lock(&lock))
+        return 0;
+    int ok = actualizar_stock_bajo_bloqueo(nombreMoneda, stock);
+    release_stock_write_lock(&lock);
+    return ok;
+}
+
+int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice,
+                                       const BigInt *delta, int esSuma,
+                                       BigIntArray *stock_actualizado)
+{
+    StockWriteLock lock;
+    BigIntArray denom = {0}, stock = {0};
+    BigInt nuevo = {0};
+    int ok = 0;
+
+    if (!nombreMoneda || !*nombreMoneda || !delta ||
+        !es_texto_bigint_valido(delta->digits) || !stock_actualizado)
+        return 0;
+    if (!acquire_stock_write_lock(&lock))
+        return 0;
+
+    /* Load AFTER acquiring the interprocess lock and keep it through the
+       final atomic rename. No other cooperating writer can change this
+       inventory between the arithmetic and publication. */
+    if (!cargar_denominaciones_moneda(nombreMoneda, &denom) ||
+        !cargar_stock_moneda(nombreMoneda, &stock) ||
+        !validar_vectores_moneda(&denom, &stock) || indice >= stock.len)
+        goto cleanup;
+
+    if (esSuma)
+        ok = bigint_add(&stock.items[indice], delta, &nuevo);
+    else
+        ok = bigint_subtract(&stock.items[indice], delta, &nuevo);
+    if (!ok || !bigint_array_set(&stock, indice, &nuevo))
+    {
+        ok = 0;
+        goto cleanup;
+    }
+
+    ok = actualizar_stock_bajo_bloqueo(nombreMoneda, &stock);
+    if (ok)
+    {
+        /* Transfer ownership only after durable publication succeeds. */
+        bigint_array_free(stock_actualizado);
+        *stock_actualizado = stock;
+        stock = (BigIntArray){0};
+    }
+
+cleanup:
+    bigint_free(&nuevo);
+    bigint_array_free(&denom);
+    bigint_array_free(&stock);
+    release_stock_write_lock(&lock);
+    return ok;
 }
 
 /* funcion validar_consistencia_moneda: contiene la logica principal de esta operacion. */
