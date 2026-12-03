@@ -76,4 +76,31 @@ with tempfile.TemporaryDirectory(prefix="c-exact-rate-") as tmp:
     found = re.search(r"Destino=(\d+)", result.stdout)
     assert found and int(found.group(1)) == amount + 1, (result.stdout, result.stderr)
 
+    malformed = [
+        b'{"EUR_USD":1.09} trailing',
+        b'{"wrapper":{"EUR_USD":1.09}}',
+        b'{"EUR_USD":1.09,"EUR_USD":2}',
+        b'{"EUR_USD":1.09,"OTHER":2,"OTHER":3}',
+        b'{"EUR_USD":1.09,}',
+        b'{"EUR_USD":01.09}',
+        b'{"EUR_USD":1.}',
+        b'{"EUR_USD":"1.09"}',
+        b'{"EUR_USD":0}',
+        b'{"EUR_USD":-1}',
+        b'{"EUR_USD":1e0}',
+        b'{"EUR_USD":1.09}\x00',
+        b'{"EUR_USD":1.09}' + b' ' * 16384,
+    ]
+    for document in malformed:
+        (work / "rates_stub.json").write_bytes(document)
+        result = subprocess.run([*command, "--convert", "EUR", "USD", "100"],
+                                cwd=work, env=env, capture_output=True, text=True, timeout=30)
+        assert result.returncode != 0, (document[:100], result.stdout, result.stderr)
+    valid = b'{"EUR_USD":1.09}'
+    (work / "rates_stub.json").write_bytes(valid + b' ' * (16384 - len(valid)))
+    result = subprocess.run([*command, "--convert", "EUR", "USD", "100"],
+                            cwd=work, env=env, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0 and "Destino=109" in result.stdout, result.stdout
+
+
 print("PASS: decimal stub conversions, 64-bit overflow regressions, half-up rounding and strict inputs")
