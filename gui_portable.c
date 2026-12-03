@@ -1339,7 +1339,7 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
     BigIntArray denom = {0};
     BigIntArray stock = {0};
     BigIntArray solucion = {0};
-    double tasa = 0.0;
+    char tasa[129];
     int usarStock = 0;
     int ok;
 
@@ -1394,26 +1394,20 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
     if (usarStockTxt[0] == 's' || usarStockTxt[0] == 'y')
         usarStock = 1;
 
-    /* if: comprueba !fetch_exchange_rate(origen, destino, &tasa) antes de ejecutar esta rama. */
-    if (!fetch_exchange_rate(origen, destino, &tasa))
+    /* Preserve the provider's original decimal digits, even for amounts
+       larger than the maximum value of a signed 64-bit integer. */
+    if (!fetch_exchange_rate_decimal(origen, destino, tasa, sizeof(tasa)))
     {
-        printf(TR("No se pudo obtener la tasa de cambio para %s -> %s.\n", "Could not get the exchange rate for %s -> %s.\n"), origen, destino);
+        printf(TR("No se pudo obtener la tasa de cambio para %s -> %s.\n",
+                  "Could not get the exchange rate for %s -> %s.\n"), origen, destino);
         goto cleanup;
     }
 
+    if (!convert_cents_decimal(montoOrigen.digits, tasa, &montoDestino))
     {
-        double src_cents = strtod(montoOrigen.digits, NULL);
-        double dst_cents = src_cents * tasa;
-        long long redondeado = (long long)(dst_cents + 0.5);
-        char buffer[64];
-
-        snprintf(buffer, sizeof(buffer), "%lld", redondeado);
-        /* if: comprueba !bigint_init(&montoDestino, buffer) antes de ejecutar esta rama. */
-        if (!bigint_init(&montoDestino, buffer))
-        {
-            printf("%s\n", TR("No se pudo calcular el monto convertido.", "Could not calculate the converted amount."));
-            goto cleanup;
-        }
+        printf("%s\n", TR("No se pudo calcular el monto convertido.",
+                          "Could not calculate the converted amount."));
+        goto cleanup;
     }
 
     /* if: comprueba !validar_consistencia_moneda(destino) || !cargar_denominaciones_moned... antes de ejecutar esta rama. */
@@ -1441,11 +1435,11 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
         goto cleanup;
     }
 
-    printf(TR("Conversion aplicada: %s %s-centimos -> %s %s-centimos | tasa=%.6f\n",
-              "Conversion applied: %s %s-cents -> %s %s-cents | rate=%.6f\n"),
+    printf(TR("Conversion aplicada: %s %s-centimos -> %s %s-centimos | tasa=%s\n",
+              "Conversion applied: %s %s-cents -> %s %s-cents | rate=%s\n"),
            montoOrigen.digits, origen, montoDestino.digits, destino, tasa);
     imprimir_resultado_cambio(&montoDestino, &denom, &solucion);
-    registrar_historialf("Conversion portable | %s->%s | Origen=%s c | Destino=%s c | Tasa=%.6f",
+    registrar_historialf("Conversion portable | %s->%s | Origen=%s c | Destino=%s c | Tasa=%s",
                          origen, destino, montoOrigen.digits, montoDestino.digits, tasa);
 
 cleanup:
