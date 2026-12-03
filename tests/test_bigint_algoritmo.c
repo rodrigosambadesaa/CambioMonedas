@@ -882,8 +882,41 @@ static void test_bigint_destination_contract(void)
     bigint_free(&r);
 }
 
+static void test_bigint_array_transaction_contract(void)
+{
+    BigIntArray array = {0};
+    const char *initial[] = {"12345678901234567890", "42"};
+    const char *grown[] = {"12345678901234567890", "42", "0", "0"};
+    check_int(crear_arreglo(&array, initial, 2), "transactional array setup");
+    if (array.len != 2 || !array.items)
+    {
+        bigint_array_free(&array);
+        return;
+    }
+    char *owned = array.items[0].digits;
+    check_int(!bigint_array_create(&array, SIZE_MAX), "reject oversized replacement");
+    check_arreglo_texto(&array, initial, 2, "oversized create preserves original");
+    check_int(!bigint_array_resize(&array, SIZE_MAX), "reject oversized growth");
+    check_arreglo_texto(&array, initial, 2, "oversized resize preserves original");
+    check_int(!bigint_array_create(&array, 0), "reject zero-length create");
+    check_int(bigint_array_resize(&array, 4), "grow array");
+    check_arreglo_texto(&array, grown, 4, "growth initializes only new items");
+    if (array.len == 4 && array.items)
+        check_int(array.items[0].digits == owned, "growth transfers existing ownership");
+    check_int(bigint_array_resize(&array, 1), "shrink array");
+    check_int(array.len == 1 && array.items[0].digits == owned,
+        "shrink preserves retained ownership");
+    check_int(bigint_array_resize(&array, 0), "shrink to zero");
+    check_int(array.len == 0, "empty initialized vector");
+    check_int(bigint_array_resize(&array, 2), "regrow empty vector");
+    const char *zeroes[] = {"0", "0"};
+    check_arreglo_texto(&array, zeroes, 2, "discarded slots do not retain freed pointers");
+    bigint_array_free(&array);
+}
+
 int main(void)
 {
+    test_bigint_array_transaction_contract();
     test_bigint_destination_contract();
     test_nearest_minimum_prefers_fewest_feasible();
     test_exact_minimum_residue_and_scaled();
