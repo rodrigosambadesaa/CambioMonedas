@@ -61,6 +61,19 @@ jobs:
         if: runner.os == 'macOS'
         run: make test
 
+      - name: Offline exchange parser (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          gcc -std=c2x -Wall -Wextra -Wpedantic -I. tests/test_exchange_provider.c exchange_api.c bigint.c vector_dinamico.c -o exchange_provider_test
+          ./exchange_provider_test
+
+      - name: Offline exchange parser (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          gcc -std=c2x -Wall -Wextra -Wpedantic -I. tests/test_exchange_provider.c exchange_api.c bigint.c vector_dinamico.c -o exchange_provider_test.exe
+          .\exchange_provider_test.exe
+
       - name: Smoke test (Linux)
         if: runner.os == 'Linux'
         run: |

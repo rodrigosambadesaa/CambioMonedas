@@ -16,6 +16,12 @@ extern "C"
      */
     int fetch_exchange_rate(const char *from, const char *to, double *rate_out);
 
+    /* Offline-testable provider parser: complete flat JSON with exact numeric rate.
+     * Output remains unchanged on failure. */
+    int parse_reference_rate_json(const char *json, size_t length,
+                                  const char *from, const char *to,
+                                  char *output, size_t capacity);
+
     /* Returns a decimal rate. Stub mode preserves all decimal digits. */
     int fetch_exchange_rate_decimal(const char *from, const char *to,
                                     char *text_out, size_t output_size);

@@ -121,7 +121,8 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
              strcmp(normalized, "pesos_mexicanos") == 0)
         strncpy(output, "MXN", output_size);
     /* if: comprueba strlen(normalized) == 3 antes de continuar con esta alternativa. */
-    else if (strlen(normalized) == 3)
+    else if (strlen(normalized) == 3 &&
+             strspn(normalized, "abcdefghijklmnopqrstuvwxyz") == 3)
     {
         output[0] = (char)toupper((unsigned char)normalized[0]);
         output[1] = (char)toupper((unsigned char)normalized[1]);
@@ -149,6 +150,224 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
  * `USE_LIBCURL` enables libcurl usage and the Makefile/CI must link with -lcurl.
  */
 
+/* Parse the whole bounded flat JSON document. Spans refer to the original
+ * bytes, so decimal rates never pass through floating-point arithmetic.
+ * Only plain ASCII strings and JSON numbers are supported, as in C++.
+ */
+#define RATE_DOCUMENT_MAX 16384
+typedef struct {
+    const char *begin;
+    size_t length;
+} RateSpan;
+
+typedef struct {
+    RateSpan key, value;
+    int quoted;
+} RateField;
+
+typedef struct {
+    const char *cursor, *end;
+} RateParser;
+
+static int rate_digit(char c)
+{
+    return c >= '0' && c <= '9';
+}
+
+static void rate_space(RateParser *p)
+{
+    while (p->cursor < p->end &&
+           (*p->cursor == ' ' || *p->cursor == '\t' ||
+            *p->cursor == '\r' || *p->cursor == '\n'))
+        ++p->cursor;
+}
+
+static int rate_take(RateParser *p, char expected)
+{
+    rate_space(p);
+    if (p->cursor == p->end || *p->cursor != expected)
+        return 0;
+    ++p->cursor;
+    return 1;
+}
+
+static int rate_string(RateParser *p, RateSpan *span)
+{
+    if (!rate_take(p, '"'))
+        return 0;
+    span->begin = p->cursor;
+    while (p->cursor < p->end)
+    {
+        unsigned char c = (unsigned char)*p->cursor++;
+        if (c == '"')
+        {
+            span->length = (size_t)(p->cursor - span->begin - 1);
+            return 1;
+        }
+        if (c < 32 || c >= 127 || c == '\\')
+            return 0;
+    }
+    return 0;
+}
+
+static int rate_number(RateParser *p, RateSpan *span)
+{
+    rate_space(p);
+    span->begin = p->cursor;
+    if (p->cursor < p->end && *p->cursor == '-')
+        ++p->cursor;
+    if (p->cursor == p->end || !rate_digit(*p->cursor))
+        return 0;
+    if (*p->cursor == '0')
+        ++p->cursor;
+    else
+        while (p->cursor < p->end && rate_digit(*p->cursor))
+            ++p->cursor;
+    if (p->cursor < p->end && *p->cursor == '.')
+    {
+        ++p->cursor;
+        const char *fraction = p->cursor;
+        while (p->cursor < p->end && rate_digit(*p->cursor))
+            ++p->cursor;
+        if (p->cursor == fraction)
+            return 0;
+    }
+    if (p->cursor < p->end && (*p->cursor == 'e' || *p->cursor == 'E'))
+    {
+        ++p->cursor;
+        if (p->cursor < p->end && (*p->cursor == '+' || *p->cursor == '-'))
+            ++p->cursor;
+        const char *exponent = p->cursor;
+        while (p->cursor < p->end && rate_digit(*p->cursor))
+            ++p->cursor;
+        if (p->cursor == exponent)
+            return 0;
+    }
+    span->length = (size_t)(p->cursor - span->begin);
+    return 1;
+}
+
+static int rate_span_equals(RateSpan span, const char *text)
+{
+    return span.length == strlen(text) &&
+           memcmp(span.begin, text, span.length) == 0;
+}
+
+static int rate_compare_keys(const void *left, const void *right)
+{
+    const RateField *a = left, *b = right;
+    size_t common = a->key.length < b->key.length ? a->key.length : b->key.length;
+    int cmp = memcmp(a->key.begin, b->key.begin, common);
+    if (cmp != 0)
+        return cmp;
+    return (a->key.length > b->key.length) - (a->key.length < b->key.length);
+}
+
+static int rate_parse_object(const char *json, size_t length,
+                             RateField **fields_out, size_t *count_out)
+{
+    if (!json || !length || length > RATE_DOCUMENT_MAX)
+        return 0;
+    /* Even the shortest member consumes at least four bytes: "":0.
+       This upper bound cannot overflow for the bounded document. */
+    size_t capacity = length / 4 + 1, count = 0;
+    RateField *fields = calloc(capacity, sizeof(*fields));
+    if (!fields)
+        return 0;
+
+    RateParser p = {json, json + length};
+    if (!rate_take(&p, '{'))
+        goto invalid;
+    if (!rate_take(&p, '}'))
+    {
+        for (;;)
+        {
+            if (count == capacity ||
+                !rate_string(&p, &fields[count].key) || !rate_take(&p, ':'))
+                goto invalid;
+            rate_space(&p);
+            if (p.cursor < p.end && *p.cursor == '"')
+            {
+                fields[count].quoted = 1;
+                if (!rate_string(&p, &fields[count].value))
+                    goto invalid;
+            }
+            else if (!rate_number(&p, &fields[count].value))
+                goto invalid;
+            ++count;
+            if (rate_take(&p, '}'))
+                break;
+            if (!rate_take(&p, ','))
+                goto invalid;
+        }
+    }
+    rate_space(&p);
+    if (p.cursor != p.end)
+        goto invalid;
+
+    /* Sort once rather than comparing every key against every other key. */
+    qsort(fields, count, sizeof(*fields), rate_compare_keys);
+    for (size_t n = 1; n < count; ++n)
+        if (rate_compare_keys(&fields[n - 1], &fields[n]) == 0)
+            goto invalid;
+    *fields_out = fields;
+    *count_out = count;
+    return 1;
+
+invalid:
+    free(fields);
+    return 0;
+}
+
+static const RateField *rate_find(const RateField *fields, size_t count,
+                                  const char *name)
+{
+    for (size_t i = 0; i < count; ++i)
+        if (rate_span_equals(fields[i].key, name))
+            return &fields[i];
+    return NULL;
+}
+
+static int rate_copy_decimal(const RateField *field, int exponent_allowed,
+                              char *output, size_t capacity)
+{
+    if (!field || field->quoted || !output || !capacity ||
+        field->value.length >= capacity ||
+        field->value.length > (exponent_allowed ? 128u : 120u))
+        return 0;
+    char candidate[129];
+    memcpy(candidate, field->value.begin, field->value.length);
+    candidate[field->value.length] = '\0';
+    if (!exponent_allowed && strpbrk(candidate, "eE"))
+        return 0;
+    BigInt checked = {0};
+    int valid = convert_cents_decimal("0", candidate, &checked);
+    bigint_free(&checked);
+    if (!valid)
+        return 0;
+    memcpy(output, candidate, field->value.length + 1);
+    return 1;
+}
+
+int parse_reference_rate_json(const char *json, size_t length,
+                              const char *from, const char *to,
+                              char *output, size_t capacity)
+{
+    RateField *fields = NULL;
+    size_t count = 0;
+    if (!from || !to || !rate_parse_object(json, length, &fields, &count))
+        return 0;
+    const RateField *base = rate_find(fields, count, "base");
+    const RateField *quote = rate_find(fields, count, "quote");
+    const RateField *rate = rate_find(fields, count, "rate");
+    int ok = base && quote && base->quoted && quote->quoted &&
+             rate_span_equals(base->value, from) &&
+             rate_span_equals(quote->value, to) &&
+             rate_copy_decimal(rate, 1, output, capacity);
+    free(fields);
+    return ok;
+}
+
 #if defined(USE_LIBCURL)
 #include <curl/curl.h>
 
@@ -174,69 +393,6 @@ static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata)
     m->size += realsize;
     m->data[m->size] = '\0';
     return realsize;
-}
-
-/* Parse only the flat JSON object returned by Frankfurter v2.
- * Reject mismatched currency identifiers and nonfinite rates.
- */
-static int json_string_equals(const char *json, const char *field, const char *wanted)
-{
-    char key[32];
-    snprintf(key, sizeof(key), "\"%s\"", field);
-    const char *p = strstr(json, key);
-    if (!p || strstr(p + strlen(key), key)) return 0;
-    p += strlen(key);
-    while (isspace((unsigned char)*p)) ++p;
-    if (*p++ != ':') return 0;
-    while (isspace((unsigned char)*p)) ++p;
-    if (*p++ != '"') return 0;
-    size_t n = strlen(wanted);
-    return strncmp(p, wanted, n) == 0 && p[n] == '"';
-}
-
-static int json_numeric_rate_text(const char *json, char *out, size_t capacity)
-{
-    const char *key = "\"rate\"";
-    const char *p = strstr(json, key);
-    if (!p || strstr(p + strlen(key), key)) return 0;
-    p += strlen(key);
-    while (isspace((unsigned char)*p)) ++p;
-    if (*p++ != ':') return 0;
-    while (isspace((unsigned char)*p)) ++p;
-
-    /* Preserve the original JSON numeric token instead of rounding a double. */
-    const char *begin = p;
-    if (*p < '0' || *p > '9') return 0;
-    if (*p == '0') ++p;
-    else while (*p >= '0' && *p <= '9') ++p;
-    if (*p == '.') {
-        ++p;
-        const char *fraction = p;
-        while (*p >= '0' && *p <= '9') ++p;
-        if (p == fraction) return 0;
-    }
-    if (*p == 'e' || *p == 'E') {
-        ++p;
-        if (*p == '+' || *p == '-') ++p;
-        const char *exponent = p;
-        while (*p >= '0' && *p <= '9') ++p;
-        if (p == exponent) return 0;
-    }
-    size_t length = (size_t)(p - begin);
-    while (isspace((unsigned char)*p)) ++p;
-    if ((*p != ',' && *p != '}') || length >= capacity || length > 128)
-        return 0;
-    char candidate[129];
-    memcpy(candidate, begin, length);
-    candidate[length] = '\0';
-
-    /* Validate positivity and exponent bounds via the exact arithmetic API. */
-    BigInt checked = {0};
-    int valid = convert_cents_decimal("0", candidate, &checked);
-    bigint_free(&checked);
-    if (!valid) return 0;
-    memcpy(out, candidate, length + 1);
-    return 1;
 }
 
 /* funcion fetch_exchange_rate: contiene la logica principal de esta operacion. */
@@ -272,9 +428,8 @@ static int fetch_remote_decimal_rate(const char *from_code, const char *to_code,
         return 0;
     }
 
-    int verified = json_string_equals(chunk.data, "base", from_code) &&
-        json_string_equals(chunk.data, "quote", to_code) &&
-        json_numeric_rate_text(chunk.data, text_out, output_size);
+    int verified = parse_reference_rate_json(chunk.data, chunk.size, from_code, to_code,
+                                             text_out, output_size);
 
     curl_easy_cleanup(curl);
     free(chunk.data);
@@ -292,47 +447,26 @@ static int fetch_remote_decimal_rate(const char *from_code, const char *to_code,
 static int stub_decimal_text(const char *from, const char *to,
                              char *output, size_t capacity)
 {
-    char key[32], content[4096];
+    char key[32], content[RATE_DOCUMENT_MAX + 1];
     FILE *input = fopen("rates_stub.json", "rb");
-    if (!input) return 0;
-    size_t bytes = fread(content, 1, sizeof(content) - 1, input);
-    int too_large = !feof(input), read_error = ferror(input);
-    fclose(input);
-    if (too_large || read_error) return 0;
-    content[bytes] = '\0';
-    if (snprintf(key, sizeof(key), "\"%s_%s\"", from, to) >= (int)sizeof(key))
+    if (!input)
         return 0;
-    const char *start = strstr(content, key);
-    if (!start || strstr(start + strlen(key), key)) return 0;
-    const char *p = start + strlen(key);
-    while (isspace((unsigned char)*p)) ++p;
-    if (*p++ != ':') return 0;
-    while (isspace((unsigned char)*p)) ++p;
-    const char *begin = p;
-    int digits = 0, period = 0;
-    while (*p) {
-        if (isdigit((unsigned char)*p)) {
-            ++digits;
-        } else if (*p == '.' && !period) {
-            period = 1;
-        } else {
-            break;
-        }
-        ++p;
-    }
-    if (digits == 0 || p == begin || p[-1] == '.' || *begin == '.') return 0;
-    if (*begin == '0' && begin + 1 < p && begin[1] != '.') return 0;
-    int nonzero = 0;
-    for (const char *q = begin; q < p; ++q)
-        if (*q >= '1' && *q <= '9') nonzero = 1;
-    if (!nonzero) return 0;
-    size_t length = (size_t)(p - begin);
-    while (isspace((unsigned char)*p)) ++p;
-    if (*p != ',' && *p != '}') return 0;
-    if (length >= capacity || length > 120) return 0;
-    memcpy(output, begin, length);
-    output[length] = '\0';
-    return 1;
+    size_t bytes = fread(content, 1, sizeof(content), input);
+    int read_error = ferror(input);
+    if (fclose(input) != 0)
+        read_error = 1;
+    if (bytes > RATE_DOCUMENT_MAX || read_error)
+        return 0;
+    if (snprintf(key, sizeof(key), "%s_%s", from, to) >= (int)sizeof(key))
+        return 0;
+
+    RateField *fields = NULL;
+    size_t count = 0;
+    if (!rate_parse_object(content, bytes, &fields, &count))
+        return 0;
+    int ok = rate_copy_decimal(rate_find(fields, count, key), 0, output, capacity);
+    free(fields);
+    return ok;
 }
 
 int fetch_exchange_rate_decimal(const char *from, const char *to,
@@ -388,6 +522,14 @@ int convert_cents_decimal(const char *amount_cents, const char *decimal_rate,
     if (!amount_cents || !*amount_cents || !out || !decimal_rate || !*decimal_rate ||
         strspn(amount_cents, "0123456789") != strlen(amount_cents))
         return 0;
+
+    /* Enforce JSON number grammar before rational conversion, including
+       complete fractional and exponent digits. */
+    size_t rate_len = strlen(decimal_rate);
+    if (rate_len > 128 || !rate_digit(*decimal_rate)) return 0;
+    RateParser parser = {decimal_rate, decimal_rate + rate_len};
+    RateSpan numeric;
+    if (!rate_number(&parser, &numeric) || parser.cursor != parser.end) return 0;
 
     /* Decimal numerator / power-of-ten denominator; round half up exactly. */
     while (*p && *p != 'e' && *p != 'E') {
