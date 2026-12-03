@@ -525,45 +525,39 @@ cleanup:
 /* funcion bigint_array_create: contiene la logica principal de esta operacion. */
 int bigint_array_create(BigIntArray *arr, size_t len)
 {
-    unsigned long len_vector;
+    BigIntArray staged = {0};
 
-    /* if: comprueba arr == NULL || len == 0 antes de ejecutar esta rama. */
-    if (arr == NULL || len == 0)
+    if (!arr || len == 0 || len > (size_t)ULONG_MAX ||
+        len > SIZE_MAX / sizeof(BigInt))
         return 0;
 
-    /* if: comprueba len > (size_t)ULONG_MAX antes de ejecutar esta rama. */
-    if (len > (size_t)ULONG_MAX)
+    /* Construct the complete replacement before releasing the caller's
+       existing array. Allocation failure must not destroy valid results. */
+    crear_bytes(&staged.storage, (unsigned long)len, sizeof(BigInt));
+    if (!staged.storage)
         return 0;
 
-    bigint_array_free(arr);
-
-    len_vector = (unsigned long)len;
-    crear_bytes(&arr->storage, len_vector, sizeof(BigInt));
-    /* if: comprueba arr->storage == NULL antes de ejecutar esta rama. */
-    if (arr->storage == NULL)
-        return 0;
-
-    arr->items = (BigInt *)datos(arr->storage);
-    /* if: comprueba arr->items == NULL antes de ejecutar esta rama. */
-    if (arr->items == NULL)
+    staged.items = (BigInt *)datos(staged.storage);
+    if (!staged.items)
     {
-        liberar(&arr->storage);
+        liberar(&staged.storage);
         return 0;
     }
+    staged.len = (size_t)tamano(&staged.storage);
 
-    arr->len = (size_t)tamano(&arr->storage);
-    /* for: itera segun size_t i = 0; i < len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < len; i++)
+    /* calloc initializes every digits pointer to NULL, so cleanup remains
+       safe even when initialization stops in the middle of the array. */
+    for (size_t i = 0; i < staged.len; ++i)
     {
-
-        /* if: comprueba !bigint_init(&arr->items[i], "0") antes de ejecutar esta rama. */
-        if (!bigint_init(&arr->items[i], "0"))
+        if (!bigint_init(&staged.items[i], "0"))
         {
-            bigint_array_free(arr);
+            bigint_array_free(&staged);
             return 0;
         }
     }
 
+    bigint_array_free(arr);
+    *arr = staged;
     return 1;
 }
 
@@ -581,36 +575,63 @@ int bigint_array_set(BigIntArray *arr, size_t idx, const BigInt *value)
 /* bigint_array_free: Funcion de precision arbitraria para operar con numeros grandes. */
 /* funcion bigint_array_free: contiene la logica principal de esta operacion. */
 
-/* Conserva elementos existentes y la validez del alias arr->items tras realloc. */
+/* Existing numbers keep their owned digit buffers on successful resize.
+ * Failed growth must preserve length, storage and all previous values.
+ */
 int bigint_array_resize(BigIntArray *arr, size_t new_len)
 {
-    size_t previous, i;
-    if (arr == NULL || arr->storage == NULL || new_len > (size_t)ULONG_MAX)
+    if (!arr || !arr->storage || new_len > (size_t)ULONG_MAX ||
+        new_len > SIZE_MAX / sizeof(BigInt))
         return 0;
-    previous = arr->len;
+
+    const size_t previous = arr->len;
+    if (new_len == previous)
+        return 1;
+
     if (new_len < previous)
-        for (i = new_len; i < previous; ++i)
-            bigint_free(&arr->items[i]);
-    if (!redimensionar_bytes(arr->storage, (unsigned long)new_len))
-        return 0;
-    arr->items = (BigInt *)datos(arr->storage);
-    arr->len = new_len;
-    if (new_len > previous)
     {
-        for (i = previous; i < new_len; ++i)
-        {
-            if (!bigint_init(&arr->items[i], "0"))
-            {
-                size_t j;
-                for (j = previous; j < i; ++j)
-                    bigint_free(&arr->items[j]);
-                (void)redimensionar_bytes(arr->storage, (unsigned long)previous);
-                arr->items = (BigInt *)datos(arr->storage);
-                arr->len = previous;
-                return 0;
-            }
-        }
+        /* The vector's shrink path never allocates: it clears discarded
+           slots and retains capacity. Release their owned strings first. */
+        for (size_t i = new_len; i < previous; ++i)
+            bigint_free(&arr->items[i]);
+        if (!redimensionar_bytes(arr->storage, (unsigned long)new_len))
+            return 0;
+        arr->items = (BigInt *)datos(arr->storage);
+        arr->len = new_len;
+        return 1;
     }
+
+    /* Allocate and initialize the new numbers before moving the vector.
+       This preserves the old vector even if a single zero allocation fails,
+       while retaining the geometric growth strategy of vector_dinamico. */
+    const size_t added = new_len - previous;
+    BigInt *tail = calloc(added, sizeof(*tail));
+    if (!tail)
+        return 0;
+
+    size_t initialized = 0;
+    while (initialized < added)
+    {
+        if (!bigint_init(&tail[initialized], "0"))
+            break;
+        ++initialized;
+    }
+
+    if (initialized != added ||
+        !redimensionar_bytes(arr->storage, (unsigned long)new_len))
+    {
+        for (size_t i = 0; i < initialized; ++i)
+            bigint_free(&tail[i]);
+        free(tail);
+        return 0;
+    }
+
+    arr->items = (BigInt *)datos(arr->storage);
+    for (size_t i = 0; i < added; ++i)
+        arr->items[previous + i] = tail[i];
+    arr->len = new_len;
+    /* The vector now owns the digits. Release only the temporary slots. */
+    free(tail);
     return 1;
 }
 
