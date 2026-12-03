@@ -120,6 +120,22 @@ def main():
         run(executable, root, "euro", 24, "--decrement")
         assert parse(stock) == {"euro": [huge] * 3, "dolar": [77] * 3}
 
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(run, executable, root, "euro", 1, "--consume")
+                       for _ in range(24)]
+            for task in concurrent.futures.as_completed(futures):
+                task.result()
+        assert parse(stock)["euro"] == [huge - 24, huge, huge]
+        run(executable, root, "euro", 24, "--increment")
+        run(executable, root, "euro", 1, "--exchange")
+        assert parse(stock)["euro"] == [huge + 1, huge, huge - 5]
+        before_rejection = stock.read_bytes()
+        for option in ("--consume", "--exchange"):
+            failure = subprocess.run([str(executable), "euro", str(huge * 2), option],
+                                     cwd=root, capture_output=True, timeout=30)
+            assert failure.returncode != 0
+            assert stock.read_bytes() == before_rejection
+
         before = stock.read_bytes()
         run(executable, root, "euro", 123, "--short")
         assert stock.read_bytes() == before, "Invalid denomination count changed stock"

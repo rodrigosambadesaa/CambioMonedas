@@ -638,33 +638,6 @@ static int pedir_monto(BigInt *monto)
     return 1;
 }
 
-/* copiar_arreglo_bigint: Funcion de precision arbitraria para operar con numeros grandes. */
-/* funcion copiar_arreglo_bigint: contiene la logica principal de esta operacion. */
-static int copiar_arreglo_bigint(const BigIntArray *origen, BigIntArray *destino)
-{
-    /* if: comprueba origen == NULL || destino == NULL antes de ejecutar esta rama. */
-    if (origen == NULL || destino == NULL)
-        return 0;
-
-    /* if: comprueba !bigint_array_create(destino, origen->len) antes de ejecutar esta rama. */
-    if (!bigint_array_create(destino, origen->len))
-        return 0;
-
-    /* for: itera segun size_t i = 0; i < origen->len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < origen->len; i++)
-    {
-
-        /* if: comprueba !bigint_array_set(destino, i, &origen->items[i]) antes de ejecutar esta rama. */
-        if (!bigint_array_set(destino, i, &origen->items[i]))
-        {
-            bigint_array_free(destino);
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
 /* pedir_cantidades_por_denominacion: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
 /* funcion pedir_cantidades_por_denominacion: contiene la logica principal de esta operacion. */
 static int pedir_cantidades_por_denominacion(const BigIntArray *denom, const char *titulo, BigIntArray *cantidades)
@@ -778,7 +751,6 @@ static int aplicar_cambio_especifico(const char *moneda,
 {
     BigInt totalEntregado = {0};
     BigInt totalDevolucion = {0};
-    BigIntArray stockNuevo = {0};
 
     /* if: comprueba moneda == NULL || denom == NULL || stock == NULL || entregadas == NUL... antes de ejecutar esta rama. */
     if (moneda == NULL || denom == NULL || stock == NULL || entregadas == NULL || devolucion == NULL)
@@ -806,51 +778,13 @@ static int aplicar_cambio_especifico(const char *moneda,
         return 0;
     }
 
-    /* if: comprueba !copiar_arreglo_bigint(stock, &stockNuevo) antes de ejecutar esta rama. */
-    if (!copiar_arreglo_bigint(stock, &stockNuevo))
+    if (!intercambiar_stock_moneda_transaccional(moneda, entregadas, devolucion, stock))
     {
         bigint_free(&totalEntregado);
         bigint_free(&totalDevolucion);
+        printf("No se pudo aplicar cambio especifico: stock insuficiente o error.\n");
         return 0;
     }
-
-    /* for: itera segun size_t i = 0; i < stockNuevo.len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < stockNuevo.len; i++)
-    {
-        BigInt trasEntrada = {0};
-        BigInt trasSalida = {0};
-
-        /* if: comprueba !bigint_add(&stockNuevo.items[i], &entregadas->items[i], &trasEntrada... antes de ejecutar esta rama. */
-        if (!bigint_add(&stockNuevo.items[i], &entregadas->items[i], &trasEntrada) ||
-            bigint_compare(&trasEntrada, &devolucion->items[i]) < 0 ||
-            !bigint_subtract(&trasEntrada, &devolucion->items[i], &trasSalida) ||
-            !bigint_array_set(&stockNuevo, i, &trasSalida))
-        {
-            bigint_free(&trasEntrada);
-            bigint_free(&trasSalida);
-            bigint_array_free(&stockNuevo);
-            bigint_free(&totalEntregado);
-            bigint_free(&totalDevolucion);
-            printf("No se pudo aplicar cambio especifico (stock insuficiente o error de calculo).\n");
-            return 0;
-        }
-
-        bigint_free(&trasEntrada);
-        bigint_free(&trasSalida);
-    }
-
-    /* if: comprueba !actualizar_stock_moneda(moneda, &stockNuevo) antes de ejecutar esta rama. */
-    if (!actualizar_stock_moneda(moneda, &stockNuevo))
-    {
-        bigint_array_free(&stockNuevo);
-        bigint_free(&totalEntregado);
-        bigint_free(&totalDevolucion);
-        printf("No se pudo persistir cambio especifico en stock.txt.\n");
-        return 0;
-    }
-
-    bigint_array_free(stock);
-    *stock = stockNuevo;
 
     printf("Cambio especifico aplicado. Total entregado/devuelto: %s c\n", totalEntregado.digits);
     registrar_historial("Cambio especifico aplicado con stock (portable).");
@@ -925,7 +859,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
 {
     BigInt monto = {0};
     BigIntArray solucion = {0};
-    BigIntArray stockNuevo = {0};
 
     size_t min_monedas = 0;
     size_t max_monedas = 0;
@@ -1023,7 +956,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
         BigInt monto_cubierto = {0};
         BigInt faltante = {0};
         BigIntArray sugerencia = {0};
-        BigIntArray stockSugerido = {0};
         char respuesta[32];
         char cmd[32];
         int aceptar = 0;
@@ -1093,10 +1025,9 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
             /* if: comprueba modo == MODO_LIMITADO antes de ejecutar esta rama. */
             if (modo == MODO_LIMITADO)
             {
-                /* if: comprueba !copiar_arreglo_bigint(stock, &stockSugerido) antes de ejecutar esta rama. */
-                if (!copiar_arreglo_bigint(stock, &stockSugerido))
+                if (!consumir_stock_moneda_transaccional(moneda, &sugerencia, stock))
                 {
-                    printf("No se pudo preparar actualizacion de stock para sugerencia.\n");
+                    printf("No se pudo persistir la sugerencia: stock insuficiente o modificado.\n");
                     bigint_free(&faltante);
                     bigint_free(&monto_cubierto);
                     bigint_array_free(&sugerencia);
@@ -1104,49 +1035,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
                     bigint_array_free(&solucion);
                     return 0;
                 }
-
-                /* for: itera segun size_t i = 0; i < stockSugerido.len; i++ para recorrer el bloque. */
-                for (size_t i = 0; i < stockSugerido.len; i++)
-                {
-                    BigInt nuevoStock = {0};
-
-                    /* if: comprueba bigint_is_zero(&sugerencia.items[i]) antes de ejecutar esta rama. */
-                    if (bigint_is_zero(&sugerencia.items[i]))
-                        continue;
-
-                    /* if: comprueba !bigint_subtract(&stockSugerido.items[i], &sugerencia.items[i], &nuev... antes de ejecutar esta rama. */
-                    if (!bigint_subtract(&stockSugerido.items[i], &sugerencia.items[i], &nuevoStock) ||
-                        !bigint_array_set(&stockSugerido, i, &nuevoStock))
-                    {
-                        bigint_free(&nuevoStock);
-                        bigint_array_free(&stockSugerido);
-                        printf("No se pudo aplicar sugerencia al stock.\n");
-                        bigint_free(&faltante);
-                        bigint_free(&monto_cubierto);
-                        bigint_array_free(&sugerencia);
-                        bigint_free(&monto);
-                        bigint_array_free(&solucion);
-                        return 0;
-                    }
-
-                    bigint_free(&nuevoStock);
-                }
-
-                /* if: comprueba !actualizar_stock_moneda(moneda, &stockSugerido) antes de ejecutar esta rama. */
-                if (!actualizar_stock_moneda(moneda, &stockSugerido))
-                {
-                    bigint_array_free(&stockSugerido);
-                    printf("No se pudo persistir la sugerencia en stock.txt.\n");
-                    bigint_free(&faltante);
-                    bigint_free(&monto_cubierto);
-                    bigint_array_free(&sugerencia);
-                    bigint_free(&monto);
-                    bigint_array_free(&solucion);
-                    return 0;
-                }
-
-                bigint_array_free(stock);
-                *stock = stockSugerido;
                 imprimir_resultado_cambio(&monto_cubierto, denom, &sugerencia);
                 printf("Sugerencia cercana aplicada y stock persistido.\n");
                 registrar_historial("Cambio cercano aceptado con stock (portable).");
@@ -1192,60 +1080,13 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
         return 1;
     }
 
-    /* if: comprueba !copiar_arreglo_bigint(stock, &stockNuevo) antes de ejecutar esta rama. */
-    if (!copiar_arreglo_bigint(stock, &stockNuevo))
+    if (!consumir_stock_moneda_transaccional(moneda, &solucion, stock))
     {
-        printf("No se pudo preparar actualizacion de stock.\n");
         bigint_free(&monto);
         bigint_array_free(&solucion);
+        printf("No se pudo persistir la devolucion: stock insuficiente o modificado.\n");
         return 0;
     }
-
-    /* for: itera segun size_t i = 0; i < stockNuevo.len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < stockNuevo.len; i++)
-    {
-        BigInt nuevoStock = {0};
-
-        /* if: comprueba bigint_is_zero(&solucion.items[i]) antes de ejecutar esta rama. */
-        if (bigint_is_zero(&solucion.items[i]))
-            continue;
-
-        /* if: comprueba !bigint_subtract(&stockNuevo.items[i], &solucion.items[i], &nuevoStock) antes de ejecutar esta rama. */
-        if (!bigint_subtract(&stockNuevo.items[i], &solucion.items[i], &nuevoStock))
-        {
-            bigint_array_free(&stockNuevo);
-            bigint_free(&monto);
-            bigint_array_free(&solucion);
-            printf("No se pudo aplicar la devolucion al stock.\n");
-            return 0;
-        }
-
-        /* if: comprueba !bigint_array_set(&stockNuevo, i, &nuevoStock) antes de ejecutar esta rama. */
-        if (!bigint_array_set(&stockNuevo, i, &nuevoStock))
-        {
-            bigint_free(&nuevoStock);
-            bigint_array_free(&stockNuevo);
-            bigint_free(&monto);
-            bigint_array_free(&solucion);
-            printf("No se pudo actualizar stock en memoria.\n");
-            return 0;
-        }
-
-        bigint_free(&nuevoStock);
-    }
-
-    /* if: comprueba !actualizar_stock_moneda(moneda, &stockNuevo) antes de ejecutar esta rama. */
-    if (!actualizar_stock_moneda(moneda, &stockNuevo))
-    {
-        bigint_array_free(&stockNuevo);
-        bigint_free(&monto);
-        bigint_array_free(&solucion);
-        printf("No se pudo persistir la devolucion en stock.txt.\n");
-        return 0;
-    }
-
-    bigint_array_free(stock);
-    *stock = stockNuevo;
 
     bigint_free(&monto);
     bigint_array_free(&solucion);
