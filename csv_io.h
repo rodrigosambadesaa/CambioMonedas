@@ -3,7 +3,7 @@
 
 #include <stdio.h>
 
-/* Escribe una fila CSV simple (campos ya sin comillas). Devuelve 1 si ok. */
+/* Escribe una fila CSV con escape de comillas, comas y saltos de linea. Devuelve 1 si ok. */
 int csv_write_row(FILE *fp, const char **cols, size_t ncols);
 
 #endif
