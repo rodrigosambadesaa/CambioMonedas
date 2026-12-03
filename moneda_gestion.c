@@ -668,6 +668,53 @@ int intercambiar_stock_moneda_transaccional(const char *nombreMoneda,
                                                 entregadas, stock_actualizado);
 }
 
+/* Batch administration: the entire vector commits or none of it does.
+ * Unlike a specific exchange, additions need not preserve monetary value.
+ */
+int ajustar_stock_lote_transaccional(const char *nombreMoneda,
+        const BigIntArray *deltas, int esSuma, BigIntArray *stock_actualizado)
+{
+    if (!esSuma)
+        return consumir_stock_moneda_transaccional(nombreMoneda, deltas, stock_actualizado);
+
+    StockWriteLock lock;
+    BigIntArray denom = {0}, stock = {0};
+    int ok = 0;
+    if (!nombreMoneda || !*nombreMoneda || !deltas || !deltas->items ||
+        !stock_actualizado || !acquire_stock_write_lock(&lock))
+        return 0;
+
+    if (!cargar_denominaciones_moneda(nombreMoneda, &denom) ||
+        !cargar_stock_moneda(nombreMoneda, &stock) ||
+        !validar_vectores_moneda(&denom, &stock) || deltas->len != stock.len)
+        goto cleanup;
+
+    for (size_t i = 0; i < stock.len; ++i)
+    {
+        BigInt next = {0};
+        int valid = es_texto_bigint_valido(deltas->items[i].digits) &&
+                    bigint_add(&stock.items[i], &deltas->items[i], &next) &&
+                    bigint_array_set(&stock, i, &next);
+        bigint_free(&next);
+        if (!valid)
+            goto cleanup;
+    }
+
+    ok = actualizar_stock_bajo_bloqueo(nombreMoneda, &stock);
+    if (ok)
+    {
+        bigint_array_free(stock_actualizado);
+        *stock_actualizado = stock;
+        stock = (BigIntArray){0};
+    }
+
+cleanup:
+    bigint_array_free(&denom);
+    bigint_array_free(&stock);
+    release_stock_write_lock(&lock);
+    return ok;
+}
+
 /* funcion validar_consistencia_moneda: contiene la logica principal de esta operacion. */
 /* Validate the exact arrays already loaded by the caller. This avoids
  * validating a different stock version from the one used by an exporter.

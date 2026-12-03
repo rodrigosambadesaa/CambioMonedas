@@ -534,33 +534,6 @@ static void ajustar_scroll_horizontal_lista(HWND lista, int max_chars)
     SendMessageA(lista, LB_SETHORIZONTALEXTENT, (WPARAM)extent, 0);
 }
 
-/* copiar_arreglo_bigint: Clona un objeto BigIntArray completamente (Deep Copy) util para revertir transacciones erroneas. */
-/* funcion copiar_arreglo_bigint: contiene la logica principal de esta operacion. */
-static int copiar_arreglo_bigint(const BigIntArray *origen, BigIntArray *destino)
-{
-    /* if: comprueba origen == NULL || destino == NULL antes de ejecutar esta rama. */
-    if (origen == NULL || destino == NULL)
-        return 0;
-
-    /* if: comprueba !bigint_array_create(destino, origen->len) antes de ejecutar esta rama. */
-    if (!bigint_array_create(destino, origen->len))
-        return 0;
-
-    /* for: itera segun size_t i = 0; i < origen->len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < origen->len; i++)
-    {
-        /* Valida que no haya falta de RAM en alguna asignacion de nodo string del BigInt interior. */
-        /* if: comprueba !bigint_array_set(destino, i, &origen->items[i]) antes de ejecutar esta rama. */
-        if (!bigint_array_set(destino, i, &origen->items[i]))
-        {
-            bigint_array_free(destino);
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
 /* refrescar_lista_stock: Toma el estado C puro actual y lo PINTA en la GUI Windows (ListBox). */
 /* funcion refrescar_lista_stock: contiene la logica principal de esta operacion. */
 static void refrescar_lista_stock(void)
@@ -727,7 +700,6 @@ static int calcular_y_mostrar_cambio(void)
 {
     BigInt monto = {0};
     BigIntArray solucion = {0};
-    BigIntArray stock_nuevo = {0};
     char linea[512];
     int hay_items = 0;
     int max_chars = 0;
@@ -828,7 +800,6 @@ static int calcular_y_mostrar_cambio(void)
         BigInt monto_cubierto = {0};
         BigInt faltante = {0};
         BigIntArray sugerencia = {0};
-        BigIntArray stock_sugerido = {0};
         int respuesta;
         int ok_cercano;
 
@@ -864,54 +835,13 @@ static int calcular_y_mostrar_cambio(void)
                 /* if: comprueba g_modo_stock_limitado antes de ejecutar esta rama. */
                 if (g_modo_stock_limitado)
                 {
-                    /* if: comprueba !copiar_arreglo_bigint(&g_stock, &stock_sugerido) antes de ejecutar esta rama. */
-                    if (!copiar_arreglo_bigint(&g_stock, &stock_sugerido))
-                    {
-                        mostrar_error("Cambio", "No se pudo preparar stock para la sugerencia.");
-                    }
+                    if (!consumir_stock_moneda_transaccional(g_monedas[g_monedaActiva],
+                                                              &sugerencia, &g_stock))
+                        mostrar_error("Cambio", "Stock insuficiente o modificado: sugerencia no aplicada.");
                     else
                     {
-                        int ok_stock = 1;
-                        /* for: itera segun size_t i = 0; i < stock_sugerido.len; i++ para recorrer el bloque. */
-                        for (size_t i = 0; i < stock_sugerido.len; i++)
-                        {
-                            BigInt nuevo_stock = {0};
-
-                            /* if: comprueba bigint_is_zero(&sugerencia.items[i]) antes de ejecutar esta rama. */
-                            if (bigint_is_zero(&sugerencia.items[i]))
-                                continue;
-
-                            /* if: comprueba !bigint_subtract(&stock_sugerido.items[i], &sugerencia.items[i], &nue... antes de ejecutar esta rama. */
-                            if (!bigint_subtract(&stock_sugerido.items[i], &sugerencia.items[i], &nuevo_stock) ||
-                                !bigint_array_set(&stock_sugerido, i, &nuevo_stock))
-                            {
-                                bigint_free(&nuevo_stock);
-                                ok_stock = 0;
-                                break;
-                            }
-
-                            bigint_free(&nuevo_stock);
-                        }
-
-                        /* if: comprueba !ok_stock antes de ejecutar esta rama. */
-                        if (!ok_stock)
-                        {
-                            bigint_array_free(&stock_sugerido);
-                            mostrar_error("Cambio", "No se pudo aplicar la sugerencia al stock.");
-                        }
-                        /* if: comprueba !actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_sugerido) antes de continuar con esta alternativa. */
-                        else if (!actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_sugerido))
-                        {
-                            bigint_array_free(&stock_sugerido);
-                            mostrar_error("Cambio", "No se pudo persistir sugerencia en stock.txt.");
-                        }
-                        else
-                        {
-                            bigint_array_free(&g_stock);
-                            g_stock = stock_sugerido;
-                            refrescar_lista_stock();
-                            registrar_historial("Cambio cercano aceptado con stock.");
-                        }
+                        refrescar_lista_stock();
+                        registrar_historial("Cambio cercano aceptado con stock.");
                     }
                 }
                 else
@@ -990,61 +920,14 @@ static int calcular_y_mostrar_cambio(void)
         return 1;
     }
 
-    /* SI EL STOCK ES LIMITADO y si hay que ir a tocar Discos... Clona la DB como buffer para operaciones atómicas. */
-    /* if: comprueba !copiar_arreglo_bigint(&g_stock, &stock_nuevo) antes de ejecutar esta rama. */
-    if (!copiar_arreglo_bigint(&g_stock, &stock_nuevo))
+    if (!consumir_stock_moneda_transaccional(g_monedas[g_monedaActiva], &solucion, &g_stock))
     {
         bigint_free(&monto);
         bigint_array_free(&solucion);
-        mostrar_error("Cambio", "No se pudo preparar actualizacion de stock.");
+        mostrar_error("Cambio", "Stock insuficiente o modificado: no se aplico la devolucion.");
         return 0;
     }
 
-    /* for: itera segun size_t i = 0; i < stock_nuevo.len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < stock_nuevo.len; i++)
-    {
-        BigInt nuevo_stock = {0};
-
-        /* if: comprueba bigint_is_zero(&solucion.items[i]) antes de ejecutar esta rama. */
-        if (bigint_is_zero(&solucion.items[i]))
-            continue;
-
-        /* if: comprueba !bigint_subtract(&stock_nuevo.items[i], &solucion.items[i], &nuevo_st... antes de ejecutar esta rama. */
-        if (!bigint_subtract(&stock_nuevo.items[i], &solucion.items[i], &nuevo_stock))
-        {
-            bigint_array_free(&stock_nuevo);
-            bigint_free(&monto);
-            bigint_array_free(&solucion);
-            mostrar_error("Cambio", "No se pudo aplicar la devolucion al stock.");
-            return 0;
-        }
-
-        /* if: comprueba !bigint_array_set(&stock_nuevo, i, &nuevo_stock) antes de ejecutar esta rama. */
-        if (!bigint_array_set(&stock_nuevo, i, &nuevo_stock))
-        {
-            bigint_free(&nuevo_stock);
-            bigint_array_free(&stock_nuevo);
-            bigint_free(&monto);
-            bigint_array_free(&solucion);
-            mostrar_error("Cambio", "No se pudo actualizar stock en memoria.");
-            return 0;
-        }
-
-        bigint_free(&nuevo_stock);
-    }
-
-    /* if: comprueba !actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_nuevo) antes de ejecutar esta rama. */
-    if (!actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_nuevo))
-    {
-        bigint_array_free(&stock_nuevo);
-        bigint_free(&monto);
-        bigint_array_free(&solucion);
-        mostrar_error("Cambio", "No se pudo persistir la devolucion en stock.txt.");
-        return 0;
-    }
-
-    bigint_array_free(&g_stock);
-    g_stock = stock_nuevo;
     SetWindowTextA(g_editMonto, "");
 
     bigint_free(&monto);
@@ -1121,7 +1004,6 @@ static int aplicar_cambio_stock(int esSuma)
 
     int idxDenom;
     BigInt delta = {0};
-    BigInt nuevo = {0};
 
     /* if: comprueba g_monedaActiva < 0 antes de ejecutar esta rama. */
     if (g_monedaActiva < 0)
@@ -1146,58 +1028,13 @@ static int aplicar_cambio_stock(int esSuma)
         return 0;
     }
 
-    /* if: comprueba esSuma antes de ejecutar esta rama. */
-    if (esSuma)
-    {
-
-        /* if: comprueba !bigint_add(&g_stock.items[idxDenom], &delta, &nuevo) antes de ejecutar esta rama. */
-        if (!bigint_add(&g_stock.items[idxDenom], &delta, &nuevo))
-        {
-            bigint_free(&delta);
-            mostrar_error("Administrador", "No se pudo sumar la cantidad.");
-            return 0;
-        }
-    }
-    else
-    {
-
-        /* if: comprueba bigint_compare(&g_stock.items[idxDenom], &delta) < 0 antes de ejecutar esta rama. */
-        if (bigint_compare(&g_stock.items[idxDenom], &delta) < 0)
-        {
-            bigint_free(&delta);
-            mostrar_error("Administrador", "No puedes quitar mas stock del disponible.");
-            return 0;
-        }
-
-        /* if: comprueba !bigint_subtract(&g_stock.items[idxDenom], &delta, &nuevo) antes de ejecutar esta rama. */
-        if (!bigint_subtract(&g_stock.items[idxDenom], &delta, &nuevo))
-        {
-            bigint_free(&delta);
-            mostrar_error("Administrador", "No se pudo restar la cantidad.");
-            return 0;
-        }
-    }
-
-    /* if: comprueba !bigint_array_set(&g_stock, (size_t)idxDenom, &nuevo) antes de ejecutar esta rama. */
-    if (!bigint_array_set(&g_stock, (size_t)idxDenom, &nuevo))
+    if (!ajustar_stock_moneda_transaccional(g_monedas[g_monedaActiva],
+                                              (size_t)idxDenom, &delta, esSuma, &g_stock))
     {
         bigint_free(&delta);
-        bigint_free(&nuevo);
-        mostrar_error("Administrador", "No se pudo actualizar el stock en memoria.");
+        mostrar_error("Administrador", "Stock insuficiente o error de escritura.");
         return 0;
     }
-
-    /* if: comprueba !actualizar_stock_moneda(g_monedas[g_monedaActiva], &g_stock) antes de ejecutar esta rama. */
-    if (!actualizar_stock_moneda(g_monedas[g_monedaActiva], &g_stock))
-    {
-        bigint_free(&delta);
-        bigint_free(&nuevo);
-        mostrar_error("Administrador", "No se pudo persistir el stock en archivo.");
-        return 0;
-    }
-
-    bigint_free(&delta);
-    bigint_free(&nuevo);
 
     SetWindowTextA(g_editCantidad, "");
     refrescar_lista_stock();
@@ -1206,6 +1043,7 @@ static int aplicar_cambio_stock(int esSuma)
                          g_monedas[g_monedaActiva],
                          g_denom.items[idxDenom].digits,
                          delta.digits);
+    bigint_free(&delta);
     mostrar_info("Administrador", esSuma ? "Stock actualizado (suma)." : "Stock actualizado (resta).");
     return 1;
 }
@@ -1215,7 +1053,6 @@ static int aplicar_cambio_stock(int esSuma)
 static int aplicar_cambio_stock_lote(int esSuma)
 {
     BigIntArray deltas = {0};
-    BigIntArray stock_nuevo = {0};
 
     /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
@@ -1238,73 +1075,13 @@ static int aplicar_cambio_stock_lote(int esSuma)
         return 0;
     }
 
-    /* if: comprueba !copiar_arreglo_bigint(&g_stock, &stock_nuevo) antes de ejecutar esta rama. */
-    if (!copiar_arreglo_bigint(&g_stock, &stock_nuevo))
+    if (!ajustar_stock_lote_transaccional(g_monedas[g_monedaActiva], &deltas, esSuma, &g_stock))
     {
         bigint_array_free(&deltas);
-        mostrar_error("Administrador", "No se pudo preparar actualizacion de stock.");
+        mostrar_error("Administrador", "Lote rechazado: stock insuficiente o error de escritura.");
         return 0;
     }
 
-    /* for: itera segun size_t i = 0; i < stock_nuevo.len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < stock_nuevo.len; i++)
-    {
-        BigInt nuevo = {0};
-
-        /* if: comprueba bigint_is_zero(&deltas.items[i]) antes de ejecutar esta rama. */
-        if (bigint_is_zero(&deltas.items[i]))
-            continue;
-
-        /* if: comprueba esSuma antes de ejecutar esta rama. */
-        if (esSuma)
-        {
-
-            /* if: comprueba !bigint_add(&stock_nuevo.items[i], &deltas.items[i], &nuevo) antes de ejecutar esta rama. */
-            if (!bigint_add(&stock_nuevo.items[i], &deltas.items[i], &nuevo))
-            {
-                bigint_array_free(&deltas);
-                bigint_array_free(&stock_nuevo);
-                mostrar_error("Administrador", "No se pudo sumar una o mas cantidades del lote.");
-                return 0;
-            }
-        }
-        else
-        {
-            /* if: comprueba bigint_compare(&stock_nuevo.items[i], &deltas.items[i]) < 0 || antes de ejecutar esta rama. */
-            if (bigint_compare(&stock_nuevo.items[i], &deltas.items[i]) < 0 ||
-                !bigint_subtract(&stock_nuevo.items[i], &deltas.items[i], &nuevo))
-            {
-                bigint_array_free(&deltas);
-                bigint_array_free(&stock_nuevo);
-                mostrar_error("Administrador", "No se pudo quitar lote: falta stock en alguna denominacion.");
-                return 0;
-            }
-        }
-
-        /* if: comprueba !bigint_array_set(&stock_nuevo, i, &nuevo) antes de ejecutar esta rama. */
-        if (!bigint_array_set(&stock_nuevo, i, &nuevo))
-        {
-            bigint_free(&nuevo);
-            bigint_array_free(&deltas);
-            bigint_array_free(&stock_nuevo);
-            mostrar_error("Administrador", "No se pudo actualizar stock en memoria.");
-            return 0;
-        }
-
-        bigint_free(&nuevo);
-    }
-
-    /* if: comprueba !actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_nuevo) antes de ejecutar esta rama. */
-    if (!actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_nuevo))
-    {
-        bigint_array_free(&deltas);
-        bigint_array_free(&stock_nuevo);
-        mostrar_error("Administrador", "No se pudo persistir el lote en stock.txt.");
-        return 0;
-    }
-
-    bigint_array_free(&g_stock);
-    g_stock = stock_nuevo;
     bigint_array_free(&deltas);
 
     refrescar_lista_stock();
@@ -1487,7 +1264,7 @@ static int ejecutar_conversion_gui(void)
     BigInt montoDestino = {0};
     BigIntArray stockConversion = {0};
     BigIntArray solucion = {0};
-    double tasa = 0.0;
+    char tasa[129];
     int usarStock;
     int ok;
     int max_chars = 0;
@@ -1517,28 +1294,13 @@ static int ejecutar_conversion_gui(void)
 
     usarStock = (SendMessageA(g_checkConvertStock, BM_GETCHECK, 0, 0) == BST_CHECKED) ? 1 : 0;
 
-    /* if: comprueba !fetch_exchange_rate(origen, g_monedas[g_monedaActiva], &tasa) antes de ejecutar esta rama. */
-    if (!fetch_exchange_rate(origen, g_monedas[g_monedaActiva], &tasa))
+    if (!fetch_exchange_rate_decimal(origen, g_monedas[g_monedaActiva], tasa, sizeof(tasa)) ||
+        !convert_cents_decimal(montoOrigen.digits, tasa, &montoDestino))
     {
-        mostrar_error("Conversion", "No se pudo obtener la tasa de cambio solicitada.");
+        mostrar_error("Conversion", "No se pudo calcular la conversion exacta.");
         bigint_free(&montoOrigen);
+        bigint_free(&montoDestino);
         return 0;
-    }
-
-    {
-        double src_cents = strtod(montoOrigen.digits, NULL);
-        double dst_cents = src_cents * tasa;
-        long long rounded = (long long)(dst_cents + 0.5);
-        char tmp[64];
-
-        snprintf(tmp, sizeof(tmp), "%lld", rounded);
-        /* if: comprueba !bigint_init(&montoDestino, tmp) antes de ejecutar esta rama. */
-        if (!bigint_init(&montoDestino, tmp))
-        {
-            mostrar_error("Conversion", "No se pudo preparar el monto convertido.");
-            bigint_free(&montoOrigen);
-            return 0;
-        }
     }
 
     /* if: comprueba usarStock && !cargar_stock_moneda(g_monedas[g_monedaActiva], &stockConversion) antes de ejecutar esta rama. */
@@ -1567,7 +1329,7 @@ static int ejecutar_conversion_gui(void)
 
     limpiar_resultado_cambio();
     snprintf(linea, sizeof(linea),
-             "Conversion aplicada: %s -> %s | origen=%s c | destino=%s c | tasa=%.6f",
+             "Conversion aplicada: %s -> %s | origen=%s c | destino=%s c | tasa=%s",
              origen,
              g_monedas[g_monedaActiva],
              montoOrigen.digits,
@@ -1591,7 +1353,7 @@ static int ejecutar_conversion_gui(void)
     }
     ajustar_scroll_horizontal_lista(g_listResultado, max_chars + 4);
 
-    registrar_historialf("Conversion windows | %s->%s | Origen=%s c | Destino=%s c | Tasa=%f",
+    registrar_historialf("Conversion windows | %s->%s | Origen=%s c | Destino=%s c | Tasa=%s",
                          origen,
                          g_monedas[g_monedaActiva],
                          montoOrigen.digits,
@@ -1613,7 +1375,6 @@ static int aplicar_cambio_especifico(void)
 {
     BigIntArray entradas = {0};
     BigIntArray devolucion = {0};
-    BigIntArray stock_nuevo = {0};
     BigInt totalEntrada = {0};
     BigInt totalDevolucion = {0};
     char linea[512];
@@ -1701,58 +1462,16 @@ static int aplicar_cambio_especifico(void)
         return 0;
     }
 
-    /* if: comprueba !copiar_arreglo_bigint(&g_stock, &stock_nuevo) antes de ejecutar esta rama. */
-    if (!copiar_arreglo_bigint(&g_stock, &stock_nuevo))
+    if (!intercambiar_stock_moneda_transaccional(g_monedas[g_monedaActiva],
+                                                 &entradas, &devolucion, &g_stock))
     {
-        mostrar_error("Cambio especifico", "No se pudo preparar la actualizacion de stock.");
         bigint_array_free(&entradas);
         bigint_array_free(&devolucion);
         bigint_free(&totalEntrada);
         bigint_free(&totalDevolucion);
+        mostrar_error("Cambio especifico", "Intercambio rechazado: stock insuficiente o error.");
         return 0;
     }
-
-    /* for: itera segun size_t i = 0; i < stock_nuevo.len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < stock_nuevo.len; i++)
-    {
-        BigInt trasEntrada = {0};
-        BigInt trasSalida = {0};
-
-        /* if: comprueba !bigint_add(&stock_nuevo.items[i], &entradas.items[i], &trasEntrada) || antes de ejecutar esta rama. */
-        if (!bigint_add(&stock_nuevo.items[i], &entradas.items[i], &trasEntrada) ||
-            bigint_compare(&trasEntrada, &devolucion.items[i]) < 0 ||
-            !bigint_subtract(&trasEntrada, &devolucion.items[i], &trasSalida) ||
-            !bigint_array_set(&stock_nuevo, i, &trasSalida))
-        {
-            bigint_free(&trasEntrada);
-            bigint_free(&trasSalida);
-            bigint_array_free(&entradas);
-            bigint_array_free(&devolucion);
-            bigint_array_free(&stock_nuevo);
-            bigint_free(&totalEntrada);
-            bigint_free(&totalDevolucion);
-            mostrar_error("Cambio especifico", "No se puede aplicar la devolucion especifica con el stock disponible.");
-            return 0;
-        }
-
-        bigint_free(&trasEntrada);
-        bigint_free(&trasSalida);
-    }
-
-    /* if: comprueba !actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_nuevo) antes de ejecutar esta rama. */
-    if (!actualizar_stock_moneda(g_monedas[g_monedaActiva], &stock_nuevo))
-    {
-        bigint_array_free(&entradas);
-        bigint_array_free(&devolucion);
-        bigint_array_free(&stock_nuevo);
-        bigint_free(&totalEntrada);
-        bigint_free(&totalDevolucion);
-        mostrar_error("Cambio especifico", "No se pudo persistir el cambio especifico en stock.txt.");
-        return 0;
-    }
-
-    bigint_array_free(&g_stock);
-    g_stock = stock_nuevo;
 
     refrescar_lista_stock();
 

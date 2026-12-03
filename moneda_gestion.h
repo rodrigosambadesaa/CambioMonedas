@@ -28,6 +28,10 @@ int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice,
                                        const BigInt *delta, int esSuma,
                                        BigIntArray *stock_actualizado);
 
+/* Ajuste de todas las denominaciones en una sola transaccion. */
+int ajustar_stock_lote_transaccional(const char *nombreMoneda,
+        const BigIntArray *deltas, int esSuma, BigIntArray *stock_actualizado);
+
 /* Consumo e intercambio completo bajo bloqueo; el destino no cambia si falla. */
 int consumir_stock_moneda_transaccional(const char *nombreMoneda,
         const BigIntArray *consumo, BigIntArray *stock_actualizado);
