@@ -33,15 +33,58 @@ void logger_close(void)
 }
 
 /* funcion logger_vlog: contiene la logica principal de esta operacion. */
+/* Format once into an owned buffer before writing. Keep the explicit byte
+ * count: a formatted NUL is untrusted data too, not the end of the record.
+ * The public void interface remains compatible with existing CLI callers.
+ */
 static void logger_vlog(const char *prefix, const char *fmt, va_list ap)
 {
-    /* if: comprueba !g_log antes de ejecutar esta rama. */
-    if (!g_log)
+    if (!g_log || !fmt)
         return;
-    fprintf(g_log, "%s: ", prefix);
-    vfprintf(g_log, fmt, ap);
-    fprintf(g_log, "\n");
-    fflush(g_log);
+
+    va_list measure;
+    va_copy(measure, ap);
+    int length = vsnprintf(NULL, 0, fmt, measure);
+    va_end(measure);
+    if (length < 0)
+    {
+        fputs("ERROR: diagnostic formatting failed\n", stderr);
+        return;
+    }
+
+    char *message = malloc((size_t)length + 1);
+    if (!message)
+    {
+        fputs("ERROR: diagnostic allocation failed\n", stderr);
+        return;
+    }
+
+    int written = vsnprintf(message, (size_t)length + 1, fmt, ap);
+    if (written != length)
+    {
+        free(message);
+        fputs("ERROR: diagnostic formatting failed\n", stderr);
+        return;
+    }
+
+    int ok = fprintf(g_log, "%s: ", prefix) >= 0;
+    for (int i = 0; ok && i < length; ++i)
+    {
+        unsigned char c = (unsigned char)message[i];
+        if (c == '\n')
+            ok = fputs("\\n", g_log) != EOF;
+        else if (c == '\r')
+            ok = fputs("\\r", g_log) != EOF;
+        else if (c < 32 || c == 127)
+            ok = fputc('?', g_log) != EOF;
+        else
+            ok = fputc(c, g_log) != EOF;
+    }
+    free(message);
+    if (ok)
+        ok = fputc('\n', g_log) != EOF;
+    if (fflush(g_log) == EOF || !ok)
+        fputs("ERROR: diagnostic write failed\n", stderr);
 }
 
 /* funcion logger_info: contiene la logica principal de esta operacion. */
