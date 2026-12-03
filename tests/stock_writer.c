@@ -24,6 +24,19 @@ int main(int argc, char **argv)
         ok = ajustar_stock_moneda_transaccional(argv[1], 0, &amount, 0, &stock);
         goto cleanup;
     }
+    if (argc == 4 && strcmp(argv[3], "--batch-add") == 0)
+    {
+        BigIntArray counts = {0};
+        if (bigint_array_create(&counts, stock.len))
+        {
+            ok = 1;
+            for (size_t i = 0; i < counts.len; ++i)
+                if (!bigint_array_set(&counts, i, &amount)) { ok = 0; break; }
+            if (ok) ok = ajustar_stock_lote_transaccional(argv[1], &counts, 1, &stock);
+        }
+        bigint_array_free(&counts);
+        goto cleanup;
+    }
     if (argc == 4 && strcmp(argv[3], "--consume") == 0)
     {
         BigIntArray counts = {0};

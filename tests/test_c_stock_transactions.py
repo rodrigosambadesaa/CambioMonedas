@@ -136,6 +136,14 @@ def main():
             assert failure.returncode != 0
             assert stock.read_bytes() == before_rejection
 
+        current = parse(stock)["euro"]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(run, executable, root, "euro", 1, "--batch-add")
+                       for _ in range(24)]
+            for task in concurrent.futures.as_completed(futures):
+                task.result()
+        assert parse(stock)["euro"] == [value + 24 for value in current]
+
         before = stock.read_bytes()
         run(executable, root, "euro", 123, "--short")
         assert stock.read_bytes() == before, "Invalid denomination count changed stock"
