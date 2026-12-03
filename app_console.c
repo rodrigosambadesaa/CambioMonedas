@@ -1229,42 +1229,6 @@ static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *m
     dibujar_linea();
 }
 
-/* aplicar_cambio_administrador: Suma o Resta stock manual a una divisa indicada en 'idx'. */
-/* funcion aplicar_cambio_administrador: contiene la logica principal de esta operacion. */
-static int aplicar_cambio_administrador(BigIntArray *stock, size_t idx, const BigInt *delta, int esSuma)
-{
-    BigInt nuevo = {0};
-
-    /* Bifurca si el usuario pidio agregar monedas (+) o quitar monedas (-). */
-    /* if: comprueba esSuma antes de ejecutar esta rama. */
-    if (esSuma)
-    {
-        /* if: comprueba !bigint_add(&stock->items[idx], delta, &nuevo) antes de ejecutar esta rama. */
-        if (!bigint_add(&stock->items[idx], delta, &nuevo))
-            return 0;
-    }
-    else
-    {
-        /* if: comprueba bigint_compare(&stock->items[idx], delta) < 0 antes de ejecutar esta rama. */
-        if (bigint_compare(&stock->items[idx], delta) < 0)
-            return 0;
-        /* if: comprueba !bigint_subtract(&stock->items[idx], delta, &nuevo) antes de ejecutar esta rama. */
-        if (!bigint_subtract(&stock->items[idx], delta, &nuevo))
-            return 0;
-    }
-
-    /* Asigna exitosamente al arreglo stock el puntero resultante (se le transfiere su propiedad interna string). */
-    /* if: comprueba !bigint_array_set(stock, idx, &nuevo) antes de ejecutar esta rama. */
-    if (!bigint_array_set(stock, idx, &nuevo))
-    {
-        bigint_free(&nuevo);
-        return 0;
-    }
-
-    bigint_free(&nuevo);
-    return 1;
-}
-
 /* pedir_subopcion_cambio: Interfaz para sub-opciones de usuario segun el modo activo. */
 /* funcion pedir_subopcion_cambio: contiene la logica principal de esta operacion. */
 static int pedir_subopcion_cambio(int permitir_limite)
