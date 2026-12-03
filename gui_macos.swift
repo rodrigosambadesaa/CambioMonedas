@@ -1,5 +1,6 @@
 #if os(macOS)
 import Cocoa
+import Darwin
 
 let isEnglish = (ProcessInfo.processInfo.environment["PROGVORAZ_LANG"] ?? "").lowercased().hasPrefix("en")
 
@@ -21,7 +22,7 @@ func isDigits(_ s: String) -> Bool {
 
 func isIntegerToken(_ s: String) -> Bool {
     if s.isEmpty { return false }
-    if s.first == "-" { return s.dropFirst().allSatisfy { $0 >= "0" && $0 <= "9" } }
+    if s.first == "-" { return s.count > 1 && s.dropFirst().allSatisfy { $0 >= "0" && $0 <= "9" } }
     return isDigits(s)
 }
 
@@ -185,18 +186,83 @@ func loadSection(file: String, coin: String, minusOneAsZero: Bool) -> [String]? 
     return out.isEmpty ? nil : out
 }
 
-func updateStockSection(coin: String, stock: [String]) -> Bool {
-    guard var tokens = readTokens(from: "stock.txt") else { return false }
-    guard let idx = tokens.firstIndex(of: coin) else { return false }
-
-    var i = idx + 1
-    for s in stock {
-        if i >= tokens.count || !isIntegerToken(tokens[i]) { return false }
-        tokens[i] = normalize(s) == "0" ? "-1" : normalize(s)
-        i += 1
+// Use exactly the same sidecar flock protocol as the C and C++ native
+// transactions. Never unlink the lock file: existing processes may hold it.
+func withStockLock(_ operation: () -> Bool) -> Bool {
+    let descriptor = Darwin.open("stock.txt.lock", O_CREAT | O_RDWR, mode_t(0o600))
+    guard descriptor >= 0 else { return false }
+    defer { Darwin.close(descriptor) }
+    for _ in 0..<200 {
+        if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
+            defer { _ = flock(descriptor, LOCK_UN) }
+            return operation()
+        }
+        if errno != EWOULDBLOCK && errno != EAGAIN && errno != EINTR { return false }
+        Thread.sleep(forTimeInterval: 0.01)
     }
+    return false
+}
 
-    return writeTokens(tokens, to: "stock.txt")
+// Parse every section, rejecting duplicates, missing values and malformed
+// quantities. The legacy -1 sentinel is accepted only in physical stock.
+func parseLedger(_ tokens: [String], stockFile: Bool) -> [String: [String]]? {
+    var sections: [String: [String]] = [:]
+    var active: String?
+    for token in tokens {
+        if isDigits(token) || (stockFile && token == "-1") {
+            guard let name = active else { return nil }
+            let value = token == "-1" ? "0" : normalize(token)
+            if !stockFile && value == "0" { return nil }
+            if !stockFile, let previous = sections[name]?.last,
+               compareBig(previous, value) <= 0 { return nil }
+            sections[name, default: []].append(value)
+        } else {
+            guard !token.isEmpty, token.utf8.allSatisfy({
+                ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) ||
+                ($0 >= 48 && $0 <= 57) || $0 == 95
+            }), sections[token] == nil else { return nil }
+            active = token
+            sections[token] = []
+        }
+    }
+    guard !sections.isEmpty, sections.values.allSatisfy({ !$0.isEmpty }) else { return nil }
+    return sections
+}
+
+func compatibleLedger(_ tokens: [String], denominations: [String: [String]]) -> [String: [String]]? {
+    guard let physical = parseLedger(tokens, stockFile: true),
+          Set(physical.keys) == Set(denominations.keys) else { return nil }
+    for (name, values) in denominations {
+        guard physical[name]?.count == values.count else { return nil }
+    }
+    return physical
+}
+
+func updateStockSection(coin: String, expected: [String], denoms: [String], stock: [String]) -> Bool {
+    // The preview may have been calculated before the operator confirmed it.
+    // Compare the entire selected inventory under the lock, so a stale
+    // window cannot silently overwrite any concurrent changes.
+    return withStockLock {
+        guard let definitionTokens = readTokens(from: "monedas.txt"),
+              let definitions = parseLedger(definitionTokens, stockFile: false),
+              definitions[coin] == denoms,
+              var tokens = readTokens(from: "stock.txt"),
+              let physical = compatibleLedger(tokens, denominations: definitions),
+              physical[coin] == expected, expected.count == stock.count,
+              stock.allSatisfy(isDigits),
+              let index = tokens.firstIndex(of: coin) else { return false }
+        for i in stock.indices {
+            let value = normalize(stock[i])
+            tokens[index + i + 1] = value == "0" ? "-1" : value
+        }
+        return writeTokens(tokens, to: "stock.txt")
+    }
+}
+
+// Fixed-name snapshots use atomic replacement, never delete live inventory
+// before publication. A restore validates the full currency schema first.
+func isSafeSnapshotPath(_ path: String) -> Bool {
+    return path == "stock_snapshot.txt"
 }
 
 func registerHistory(_ msg: String) {
@@ -215,29 +281,24 @@ func registerHistory(_ msg: String) {
 }
 
 func createStockSnapshot(snapshotPath: String = "stock_snapshot.txt") -> Bool {
-    let fm = FileManager.default
-    if fm.fileExists(atPath: snapshotPath) {
-        try? fm.removeItem(atPath: snapshotPath)
-    }
-    do {
-        try fm.copyItem(atPath: "stock.txt", toPath: snapshotPath)
-        return true
-    } catch {
-        return false
+    guard isSafeSnapshotPath(snapshotPath) else { return false }
+    return withStockLock {
+        guard let definitionTokens = readTokens(from: "monedas.txt"),
+              let definitions = parseLedger(definitionTokens, stockFile: false),
+              let tokens = readTokens(from: "stock.txt"),
+              compatibleLedger(tokens, denominations: definitions) != nil else { return false }
+        return writeTokens(tokens, to: snapshotPath)
     }
 }
 
 func restoreStockSnapshot(snapshotPath: String = "stock_snapshot.txt") -> Bool {
-    let fm = FileManager.default
-    guard fm.fileExists(atPath: snapshotPath) else { return false }
-    do {
-        if fm.fileExists(atPath: "stock.txt") {
-            try fm.removeItem(atPath: "stock.txt")
-        }
-        try fm.copyItem(atPath: snapshotPath, toPath: "stock.txt")
-        return true
-    } catch {
-        return false
+    guard isSafeSnapshotPath(snapshotPath) else { return false }
+    return withStockLock {
+        guard let definitionTokens = readTokens(from: "monedas.txt"),
+              let definitions = parseLedger(definitionTokens, stockFile: false),
+              let tokens = readTokens(from: snapshotPath),
+              compatibleLedger(tokens, denominations: definitions) != nil else { return false }
+        return writeTokens(tokens, to: "stock.txt")
     }
 }
 
@@ -257,8 +318,9 @@ func runProgvorazCLI(arguments: [String]) -> (ok: Bool, output: String) {
         return (false, "\(tr("No se pudo ejecutar progvoraz", "Could not execute progvoraz")): \(error.localizedDescription)")
     }
 
-    process.waitUntilExit()
+    // Drain while the child is running; waiting first can deadlock on a full pipe.
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
     let output = String(data: data, encoding: .utf8) ?? ""
     return (process.terminationStatus == 0, output.trimmingCharacters(in: .whitespacesAndNewlines))
 }
@@ -529,6 +591,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
         coinNames = loadCoinNames()
         coinPopup.removeAllItems()
         coinPopup.addItems(withTitles: coinNames)
+        activeCoin = nil
         denoms = []
         stock = []
         denomPopup.removeAllItems()
@@ -576,7 +639,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
 
         guard let d = loadSection(file: "monedas.txt", coin: coin, minusOneAsZero: false),
               let s = loadSection(file: "stock.txt", coin: coin, minusOneAsZero: true),
-              d.count == s.count else {
+              d.count == s.count, !d.contains("0"),
+              zip(d, d.dropFirst()).allSatisfy({ compareBig($0.0, $0.1) > 0 }) else {
             setStatus(tr("No se pudo cargar denominaciones/stock.", "Could not load denominations/stock."), error: true)
             return
         }
@@ -625,6 +689,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
         resultView.string = lines.joined(separator: "\n")
     }
 
+    func confirmStockMutation() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = tr("Confirmar operacion de stock?", "Confirm stock operation?")
+        alert.addButton(withTitle: tr("Cancelar", "Cancel"))
+        alert.addButton(withTitle: tr("Confirmar", "Confirm"))
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     @objc func applySpecificChange() {
         guard let coin = activeCoin else {
             setStatus(tr("Primero carga una moneda.", "Load a currency first."), error: true)
@@ -651,6 +723,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
             return
         }
 
+        guard confirmStockMutation() else { return }
         var newStock = stock
         for i in 0..<newStock.count {
             let afterIn = addBig(newStock[i], given[i])
@@ -661,8 +734,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
             newStock[i] = afterOut
         }
 
-        if !updateStockSection(coin: coin, stock: newStock) {
-            setStatus(tr("No se pudo persistir el cambio especifico en stock.txt", "Could not persist the specific change to stock.txt"), error: true)
+        if !updateStockSection(coin: coin, expected: stock, denoms: denoms, stock: newStock) {
+            setStatus(tr("Stock modificado o error de escritura: recarga la moneda.", "Stock changed or write failed: reload the currency."), error: true)
             return
         }
 
@@ -690,12 +763,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
             return
         }
 
-        let qty = normalize(qtyField.stringValue)
-        if !isDigits(qty) {
+        let rawQuantity = qtyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let qty = normalize(rawQuantity)
+        if !isDigits(rawQuantity) {
             setStatus(tr("Cantidad invalida: usa entero no negativo.", "Invalid quantity: use a non-negative integer."), error: true)
             return
         }
 
+        let previousStock = stock
         let old = stock[idx]
         if isAdd {
             stock[idx] = addBig(stock[idx], qty)
@@ -707,7 +782,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
             stock[idx] = v
         }
 
-        if !updateStockSection(coin: coin, stock: stock) {
+        if !updateStockSection(coin: coin, expected: previousStock, denoms: denoms, stock: stock) {
             stock[idx] = old
             setStatus(tr("No se pudo persistir stock en stock.txt", "Could not persist stock to stock.txt"), error: true)
             return
@@ -785,6 +860,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
     }
 
     @objc func restoreSnapshot() {
+        let alert = NSAlert()
+        alert.messageText = tr("Restaurar inventario?", "Restore inventory?")
+        alert.informativeText = tr("Se reemplazara el stock actual por la copia validada.", "The current stock will be replaced by the validated snapshot.")
+        alert.addButton(withTitle: tr("Cancelar", "Cancel"))
+        alert.addButton(withTitle: tr("Restaurar", "Restore"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
         if !restoreStockSnapshot() {
             setStatus("No se pudo restaurar stock_snapshot.txt", error: true)
             return
@@ -826,12 +907,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
         }
 
         let origin = originField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let amount = normalize(convertAmountField.stringValue)
+        let rawAmount = convertAmountField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let amount = normalize(rawAmount)
         if origin.isEmpty {
             setStatus("Indica la moneda origen.", error: true)
             return
         }
-        if !isDigits(amount) {
+        if !isDigits(rawAmount) {
             setStatus("El monto de conversion debe ser un entero no negativo en centimos.", error: true)
             return
         }
@@ -873,12 +955,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
 
         if remain != "0" { return nil }
 
-        var coins = 0
-        for s in solution {
-            if let v = Int(s) { coins += v }
-        }
-        if maxCoins > 0 && coins > maxCoins { return nil }
-        if coins < minCoins { return nil }
+        let coins = solution.reduce("0", addBig)
+        if maxCoins >= 0 && compareBig(coins, String(maxCoins)) > 0 { return nil }
+        if compareBig(coins, String(minCoins)) < 0 { return nil }
 
         return solution
     }
@@ -896,12 +975,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
 
         if remain != "0" { return nil }
 
-        var coins = 0
-        for s in solution {
-            if let v = Int(s) { coins += v }
-        }
-        if maxCoins > 0 && coins > maxCoins { return nil }
-        if coins < minCoins { return nil }
+        let coins = solution.reduce("0", addBig)
+        if maxCoins >= 0 && compareBig(coins, String(maxCoins)) > 0 { return nil }
+        if compareBig(coins, String(minCoins)) < 0 { return nil }
 
         return solution
     }
@@ -914,7 +990,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
 
         if raw.first == "=" {
             let v = String(raw.dropFirst())
-            guard isDigits(v), let n = Int(v), n > 0 else { return nil }
+            guard isDigits(v), let n = Int(v), n >= 0 else { return nil }
             return (n, n)
         }
 
@@ -923,11 +999,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
             let right = String(raw[raw.index(after: dash)...])
             guard isDigits(left), isDigits(right),
                   let minV = Int(left), let maxV = Int(right),
-                  minV > 0, maxV > 0, minV <= maxV else { return nil }
+                  minV >= 0, maxV >= 0, minV <= maxV else { return nil }
             return (minV, maxV)
         }
 
-        guard isDigits(raw), let maxV = Int(raw), maxV > 0 else { return nil }
+        guard isDigits(raw), let maxV = Int(raw), maxV >= 0 else { return nil }
         return (0, maxV)
     }
 
@@ -956,8 +1032,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
 
         var amount = "0"
         if registerCheck.state == .on {
-            let p = normalize(priceField.stringValue)
-            let pay = normalize(paymentField.stringValue)
+            let p = priceField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let pay = paymentField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if !isDigits(p) || !isDigits(pay) {
                 setStatus("Precio o pago invalido.", error: true)
                 return
@@ -968,17 +1044,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
             }
             amount = diff
         } else {
-            amount = normalize(amountField.stringValue)
-            if !isDigits(amount) {
+            let raw = amountField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            amount = normalize(raw)
+            if !isDigits(raw) {
                 setStatus("Monto invalido: usa entero no negativo en centimos.", error: true)
                 return
             }
         }
 
         var minCoins = 0
-        var maxCoins = 0
-        let l = normalize(limitField.stringValue)
-        if !l.isEmpty && l != "0" {
+        var maxCoins = -1
+        let l = limitField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !l.isEmpty {
             guard let restriction = parseRestriction(l) else {
                 setStatus("Restriccion invalida. Usa N, =N o N-M.", error: true)
                 return
@@ -1022,8 +1099,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
             newStock[i] = v
         }
 
-        if !updateStockSection(coin: coin, stock: newStock) {
-            setStatus("No se pudo persistir la devolucion en stock.txt", error: true)
+        if !updateStockSection(coin: coin, expected: stock, denoms: denoms, stock: newStock) {
+            setStatus("Stock modificado o error de escritura: recarga la moneda.", error: true)
             return
         }
 
@@ -1043,9 +1120,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource 
     }
 }
 
+// Headless regression entry point. Uses an isolated directory and tests the
+// same persistence helpers that are invoked by the AppKit controls.
+func runStockSelfTest() -> Bool {
+    let manager = FileManager.default
+    let previous = manager.currentDirectoryPath
+    let temporary = manager.temporaryDirectory.appendingPathComponent("progvoraz-swift-" + UUID().uuidString)
+    do {
+        try manager.createDirectory(at: temporary, withIntermediateDirectories: false)
+    } catch { return false }
+    defer {
+        _ = manager.changeCurrentDirectoryPath(previous)
+        try? manager.removeItem(at: temporary)
+    }
+    guard manager.changeCurrentDirectoryPath(temporary.path),
+          writeTokens(["euro", "5", "1", "dolar", "1"], to: "monedas.txt"),
+          writeTokens(["euro", "2", "3", "dolar", "7"], to: "stock.txt"),
+          createStockSnapshot(),
+          updateStockSection(coin: "euro", expected: ["2","3"], denoms: ["5","1"], stock: ["3","3"]),
+          !updateStockSection(coin: "euro", expected: ["2","3"], denoms: ["5","1"], stock: ["4","3"]),
+          loadSection(file: "stock.txt", coin: "euro", minusOneAsZero: true) == ["3","3"],
+          loadSection(file: "stock.txt", coin: "dolar", minusOneAsZero: true) == ["7"],
+          restoreStockSnapshot(),
+          loadSection(file: "stock.txt", coin: "euro", minusOneAsZero: true) == ["2","3"],
+          writeTokens(["euro", "9", "9"], to: "stock_snapshot.txt"),
+          !restoreStockSnapshot(),
+          loadSection(file: "stock.txt", coin: "euro", minusOneAsZero: true) == ["2","3"],
+          !createStockSnapshot(snapshotPath: "monedas.txt") else { return false }
+    print("PASS: Swift stock lock, stale preview rejection and validated snapshots")
+    return true
+}
+
 @main
 struct ProgVorazMacOSApp {
     static func main() {
+        if CommandLine.arguments.dropFirst() == ["--self-test"] {
+            exit(runStockSelfTest() ? 0 : 1)
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.setActivationPolicy(.regular)
