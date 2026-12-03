@@ -28,6 +28,13 @@ int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice,
                                        const BigInt *delta, int esSuma,
                                        BigIntArray *stock_actualizado);
 
+/* Consumo e intercambio completo bajo bloqueo; el destino no cambia si falla. */
+int consumir_stock_moneda_transaccional(const char *nombreMoneda,
+        const BigIntArray *consumo, BigIntArray *stock_actualizado);
+int intercambiar_stock_moneda_transaccional(const char *nombreMoneda,
+        const BigIntArray *recibidas, const BigIntArray *entregadas,
+        BigIntArray *stock_actualizado);
+
 /*
  * Valida que una moneda tenga igual cantidad de denominaciones y stock,
  * y que las denominaciones esten en orden descendente estricto.

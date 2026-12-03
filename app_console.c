@@ -1102,56 +1102,7 @@ static int aplicar_devolucion_stock(const char *monedaClave,
                                     BigIntArray *stock,
                                     const BigIntArray *solucion)
 {
-    BigIntArray stockNuevo = {0};
-    int okStockNuevo;
-
-    /* if: comprueba monedaClave == NULL || stock == NULL || solucion == NULL antes de ejecutar esta rama. */
-    if (monedaClave == NULL || stock == NULL || solucion == NULL)
-        return 0;
-
-    okStockNuevo = copiar_arreglo_bigint(stock, &stockNuevo);
-    /* if: comprueba !okStockNuevo antes de ejecutar esta rama. */
-    if (!okStockNuevo)
-        return 0;
-
-    /* for: itera segun size_t i = 0; i < stockNuevo.len; i++ para recorrer el bloque. */
-    for (size_t i = 0; i < stockNuevo.len; i++)
-    {
-        BigInt restante = {0};
-
-        /* if: comprueba bigint_is_zero(&solucion->items[i]) antes de ejecutar esta rama. */
-        if (bigint_is_zero(&solucion->items[i]))
-            continue;
-
-        /* if: comprueba !bigint_subtract(&stockNuevo.items[i], &solucion->items[i], &restante... antes de ejecutar esta rama. */
-        if (!bigint_subtract(&stockNuevo.items[i], &solucion->items[i], &restante) ||
-            !bigint_array_set(&stockNuevo, i, &restante))
-        {
-            bigint_free(&restante);
-            okStockNuevo = 0;
-            break;
-        }
-
-        bigint_free(&restante);
-    }
-
-    /* if: comprueba !okStockNuevo antes de ejecutar esta rama. */
-    if (!okStockNuevo)
-    {
-        limpiar_arreglo(&stockNuevo);
-        return 0;
-    }
-
-    /* if: comprueba !actualizar_stock_moneda(monedaClave, &stockNuevo) antes de ejecutar esta rama. */
-    if (!actualizar_stock_moneda(monedaClave, &stockNuevo))
-    {
-        limpiar_arreglo(&stockNuevo);
-        return 0;
-    }
-
-    limpiar_arreglo(stock);
-    *stock = stockNuevo;
-    return 1;
+    return consumir_stock_moneda_transaccional(monedaClave, solucion, stock);
 }
 
 /* imprimir_stock_administrador: Muestra todos los stocks actuales al entrar al modo C. */
@@ -1276,42 +1227,6 @@ static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *m
     }
 
     dibujar_linea();
-}
-
-/* aplicar_cambio_administrador: Suma o Resta stock manual a una divisa indicada en 'idx'. */
-/* funcion aplicar_cambio_administrador: contiene la logica principal de esta operacion. */
-static int aplicar_cambio_administrador(BigIntArray *stock, size_t idx, const BigInt *delta, int esSuma)
-{
-    BigInt nuevo = {0};
-
-    /* Bifurca si el usuario pidio agregar monedas (+) o quitar monedas (-). */
-    /* if: comprueba esSuma antes de ejecutar esta rama. */
-    if (esSuma)
-    {
-        /* if: comprueba !bigint_add(&stock->items[idx], delta, &nuevo) antes de ejecutar esta rama. */
-        if (!bigint_add(&stock->items[idx], delta, &nuevo))
-            return 0;
-    }
-    else
-    {
-        /* if: comprueba bigint_compare(&stock->items[idx], delta) < 0 antes de ejecutar esta rama. */
-        if (bigint_compare(&stock->items[idx], delta) < 0)
-            return 0;
-        /* if: comprueba !bigint_subtract(&stock->items[idx], delta, &nuevo) antes de ejecutar esta rama. */
-        if (!bigint_subtract(&stock->items[idx], delta, &nuevo))
-            return 0;
-    }
-
-    /* Asigna exitosamente al arreglo stock el puntero resultante (se le transfiere su propiedad interna string). */
-    /* if: comprueba !bigint_array_set(stock, idx, &nuevo) antes de ejecutar esta rama. */
-    if (!bigint_array_set(stock, idx, &nuevo))
-    {
-        bigint_free(&nuevo);
-        return 0;
-    }
-
-    bigint_free(&nuevo);
-    return 1;
 }
 
 /* pedir_subopcion_cambio: Interfaz para sub-opciones de usuario segun el modo activo. */
@@ -2279,19 +2194,8 @@ int app_console_run(void)
                         continue;
                     }
 
-                    /* Efectua in-memory la alteracion al array del stock activo. */
-                    /* if: comprueba !aplicar_cambio_administrador(&stock, idxDenom, &delta, esSuma) antes de ejecutar esta rama. */
-                    if (!aplicar_cambio_administrador(&stock, idxDenom, &delta, esSuma))
-                    {
-                        bigint_free(&delta);
-                        printf("%s\n", TR("No se pudo aplicar el cambio de stock (revisa disponibilidad).",
-                                          "Could not apply the stock change (check availability)."));
-                        continue;
-                    }
-
-                    /* Consolida finalmente el array recien modificado en RAM hacia el Disco Duro. */
-                    /* if: comprueba !actualizar_stock_moneda(monedaClave, &stock) antes de ejecutar esta rama. */
-                    if (!actualizar_stock_moneda(monedaClave, &stock))
+                    if (!ajustar_stock_moneda_transaccional(monedaClave, idxDenom,
+                                                           &delta, esSuma, &stock))
                         printf("%s\n", TR("No se pudo actualizar el archivo de stock.", "Could not update the stock file."));
                     else
                     {
@@ -2596,7 +2500,7 @@ int app_console_run(void)
 
                     /* Intenta commitear el cambio al archivo de texto fisico en disco duro. */
                     /* if: comprueba !actualizar_stock_moneda(monedaClave, &stockNuevo) antes de ejecutar esta rama. */
-                    if (!actualizar_stock_moneda(monedaClave, &stockNuevo))
+                    if (!intercambiar_stock_moneda_transaccional(monedaClave, &entregadas, &devolucion, &stockNuevo))
                     {
                         printf("%s\n", TR("No se pudo actualizar el archivo de stock.", "Could not update the stock file."));
                         limpiar_arreglo(&entregadas);

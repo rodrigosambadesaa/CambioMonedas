@@ -24,6 +24,31 @@ int main(int argc, char **argv)
         ok = ajustar_stock_moneda_transaccional(argv[1], 0, &amount, 0, &stock);
         goto cleanup;
     }
+    if (argc == 4 && strcmp(argv[3], "--consume") == 0)
+    {
+        BigIntArray counts = {0};
+        if (bigint_array_create(&counts, stock.len) &&
+            bigint_array_set(&counts, 0, &amount))
+            ok = consumir_stock_moneda_transaccional(argv[1], &counts, &stock);
+        bigint_array_free(&counts);
+        goto cleanup;
+    }
+    if (argc == 4 && strcmp(argv[3], "--exchange") == 0)
+    {
+        BigIntArray received = {0}, returned = {0};
+        BigInt five = {0}, total = {0};
+        if (stock.len == 3 && bigint_array_create(&received, 3) &&
+            bigint_array_create(&returned, 3) && bigint_init(&five, "5") &&
+            bigint_multiply(&amount, &five, &total) &&
+            bigint_array_set(&received, 0, &amount) &&
+            bigint_array_set(&returned, 2, &total))
+            ok = intercambiar_stock_moneda_transaccional(argv[1], &received, &returned, &stock);
+        bigint_free(&five);
+        bigint_free(&total);
+        bigint_array_free(&received);
+        bigint_array_free(&returned);
+        goto cleanup;
+    }
     for (size_t i = 0; i < stock.len; ++i)
         if (!bigint_array_set(&stock, i, &amount)) goto cleanup;
 

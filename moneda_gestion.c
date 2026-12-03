@@ -565,6 +565,109 @@ cleanup:
     return ok;
 }
 
+/* Validate count vectors and compute their exact monetary value. The
+ * denominator snapshot belongs to the lock-held transaction, not the UI.
+ */
+static int valor_vector(const BigIntArray *denom, const BigIntArray *counts,
+                        BigInt *total)
+{
+    if (!denom || !counts || !counts->items || denom->len != counts->len ||
+        !bigint_init(total, "0"))
+        return 0;
+    for (size_t i = 0; i < denom->len; ++i)
+    {
+        BigInt partial = {0}, next = {0};
+        int ok = es_texto_bigint_valido(counts->items[i].digits) &&
+            bigint_multiply(&denom->items[i], &counts->items[i], &partial) &&
+            bigint_add(total, &partial, &next);
+        bigint_free(&partial);
+        if (!ok)
+        {
+            bigint_free(&next);
+            return 0;
+        }
+        bigint_free(total);
+        *total = next;
+    }
+    return 1;
+}
+
+/* One implementation for consumption and value-preserving exchange.
+ * The received vector is optional only for consumption. All changes remain
+ * private until the complete updated stock has been successfully published.
+ */
+static int modificar_vectores_bajo_transaccion(const char *nombreMoneda,
+        const BigIntArray *recibidas, const BigIntArray *entregadas,
+        BigIntArray *stock_actualizado)
+{
+    StockWriteLock lock;
+    BigIntArray denom = {0}, stock = {0};
+    BigInt incoming = {0}, outgoing = {0};
+    int ok = 0;
+
+    if (!nombreMoneda || !*nombreMoneda || !entregadas || !stock_actualizado ||
+        !acquire_stock_write_lock(&lock))
+        return 0;
+
+    if (!cargar_denominaciones_moneda(nombreMoneda, &denom) ||
+        !cargar_stock_moneda(nombreMoneda, &stock) ||
+        !validar_vectores_moneda(&denom, &stock) ||
+        !valor_vector(&denom, entregadas, &outgoing))
+        goto cleanup;
+
+    if (recibidas && (!valor_vector(&denom, recibidas, &incoming) ||
+                      bigint_compare(&incoming, &outgoing) != 0))
+        goto cleanup;
+
+    for (size_t i = 0; i < stock.len; ++i)
+    {
+        BigInt available = {0}, remaining = {0};
+        int valid = recibidas
+            ? bigint_add(&stock.items[i], &recibidas->items[i], &available)
+            : bigint_init(&available, stock.items[i].digits);
+        if (valid)
+            valid = bigint_subtract(&available, &entregadas->items[i], &remaining) &&
+                    bigint_array_set(&stock, i, &remaining);
+        bigint_free(&available);
+        bigint_free(&remaining);
+        if (!valid)
+            goto cleanup;
+    }
+
+    ok = actualizar_stock_bajo_bloqueo(nombreMoneda, &stock);
+    if (ok)
+    {
+        bigint_array_free(stock_actualizado);
+        *stock_actualizado = stock;
+        stock = (BigIntArray){0};
+    }
+
+cleanup:
+    bigint_free(&incoming);
+    bigint_free(&outgoing);
+    bigint_array_free(&denom);
+    bigint_array_free(&stock);
+    release_stock_write_lock(&lock);
+    return ok;
+}
+
+int consumir_stock_moneda_transaccional(const char *nombreMoneda,
+        const BigIntArray *consumo, BigIntArray *stock_actualizado)
+{
+    return modificar_vectores_bajo_transaccion(nombreMoneda, NULL, consumo,
+                                                stock_actualizado);
+}
+
+int intercambiar_stock_moneda_transaccional(const char *nombreMoneda,
+        const BigIntArray *recibidas, const BigIntArray *entregadas,
+        BigIntArray *stock_actualizado)
+{
+    if (!recibidas)
+        return 0;
+    return modificar_vectores_bajo_transaccion(nombreMoneda, recibidas,
+                                                entregadas, stock_actualizado);
+}
+
 /* funcion validar_consistencia_moneda: contiene la logica principal de esta operacion. */
 /* Validate the exact arrays already loaded by the caller. This avoids
  * validating a different stock version from the one used by an exporter.
