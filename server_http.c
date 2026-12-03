@@ -33,6 +33,7 @@ int run_http_server(const char *port)
 #include <poll.h>
 #include <time.h>
 #include <stdint.h>
+#include "http_request_parser.h"
 
 /* funcion write_all: contiene la logica principal de esta operacion. */
 static int write_all(int fd, const void *buf, size_t len)
@@ -196,62 +197,6 @@ static int read_until_header_end(int fd, char *buf, size_t buflen, size_t *out_l
  * Transfer-Encoding, and malformed decimal values to prevent ambiguity.
  * Returns 0: absent, 1: present, 2: too large, -1: invalid.
  */
-static int parse_http_content_length(const char *headers, size_t *out)
-{
-    const char *cursor;
-    int seen = 0;
-    if (headers == NULL || out == NULL)
-        return -1;
-    cursor = strstr(headers, "\r\n");
-    if (cursor == NULL)
-        return -1;
-    cursor += 2; /* Skip the request line. */
-    for (;;)
-    {
-        const char *end = strstr(cursor, "\r\n");
-        const char *colon;
-        size_t name_len;
-        if (end == NULL)
-            return -1;
-        if (cursor == end)
-            break;
-        colon = memchr(cursor, ':', (size_t)(end - cursor));
-        if (colon == NULL)
-            return -1;
-        name_len = (size_t)(colon - cursor);
-        if (name_len == 17 &&
-            strncasecmp(cursor, "Transfer-Encoding", 17) == 0)
-            return -1; /* Chunked bodies are not implemented. */
-        if (name_len == 14 &&
-            strncasecmp(cursor, "Content-Length", 14) == 0)
-        {
-            const char *number = colon + 1;
-            char *parsed_end = NULL;
-            unsigned long long parsed;
-            if (seen)
-                return -1;
-            while (number < end && (*number == ' ' || *number == '\t'))
-                ++number;
-            if (number == end || !isdigit((unsigned char)*number))
-                return -1;
-            errno = 0;
-            parsed = strtoull(number, &parsed_end, 10);
-            if (errno != 0 || parsed_end == number)
-                return -1;
-            while (parsed_end < end && (*parsed_end == ' ' || *parsed_end == '\t'))
-                ++parsed_end;
-            if (parsed_end != end)
-                return -1;
-            if (parsed > 8ULL * 1024ULL * 1024ULL)
-                return 2;
-            *out = (size_t)parsed;
-            seen = 1;
-        }
-        cursor = end + 2;
-    }
-    return seen;
-}
-
 /* funcion run_http_server: contiene la logica principal de esta operacion. */
 int run_http_server(const char *port)
 {
@@ -353,39 +298,26 @@ int run_http_server(const char *port)
             continue;
         }
 
-        /* Parse request line */
-        char method[8] = {0};
-        char path[512] = {0};
-        sscanf(header_buf, "%7s %511s", method, path);
-
-        /* Validate header names and numeric lengths before reading the body. */
-        size_t content_length = 0;
-        int length_state = parse_http_content_length(header_buf, &content_length);
-        if (length_state < 0)
+        HttpRequestHeader request;
+        int framing = http_parse_request(header_buf, hdr_len, 8U * 1024U * 1024U, &request);
+        if (framing)
         {
-            const char *resp = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-            write_socket_all(client, resp, strlen(resp));
+            const char *reason = framing == 413 ? "Payload Too Large" :
+                                 framing == 411 ? "Length Required" : "Bad Request";
+            char response[256];
+            int length = snprintf(response, sizeof(response),
+                "HTTP/1.1 %d %s\r\nContent-Length: 0\r\nConnection: close\r\n"
+                "X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n\r\n",
+                framing, reason);
+            if (length > 0 && (size_t)length < sizeof(response))
+                write_socket_all(client, response, (size_t)length);
             finish_rejected_request(client);
             close(client);
             continue;
         }
-        if (length_state == 2)
-        {
-            const char *resp = "HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-            write_socket_all(client, resp, strlen(resp));
-            finish_rejected_request(client);
-            close(client);
-            continue;
-        }
-        if (length_state == 0 && strcmp(method, "POST") == 0 &&
-            strcmp(path, "/batch") == 0)
-        {
-            const char *resp = "HTTP/1.1 411 Length Required\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-            write_socket_all(client, resp, strlen(resp));
-            finish_rejected_request(client);
-            close(client);
-            continue;
-        }
+        const char *method = request.method;
+        const char *path = request.path;
+        size_t content_length = request.content_length;
 
         /* Puntero al comienzo del cuerpo (si ya vino parte en el buffer) */
         char *body_start = strstr(header_buf, "\r\n\r\n");
