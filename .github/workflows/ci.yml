@@ -62,6 +62,12 @@ jobs:
       - name: Unit tests (macOS)
         if: runner.os == 'macOS'
         run: make test
+      - name: Diagnostic log injection regression
+        run: |
+          gcc -std=c2x -Wall -Wextra -Wpedantic -I. tests/test_logger.c logger.c -o diagnostic_logger_test
+          log_file=$(mktemp)
+          trap 'rm -f "$log_file" diagnostic_logger_test' EXIT
+          ./diagnostic_logger_test "$log_file"
 
       - name: Offline exchange parser (Linux/macOS)
         if: runner.os != 'Windows'
