@@ -10,6 +10,7 @@
 #include "server_http.h"
 #include "exchange_api.h"
 #include "algoritmo_cambio.h"
+#include "change_preview.h"
 #include "gui_launcher.h"
 #include "progvoraz_locale.h"
 
@@ -46,6 +47,7 @@ static void print_help(const char *prog)
     printf("  --export-report <ruta>      %s\n", progvoraz_tr("Exportar reporte global de inventario.", "Export the global inventory report."));
     printf("  --server          %s\n", progvoraz_tr("Iniciar servidor HTTP local.", "Start the local HTTP server."));
     printf("  --port <n>        %s\n", progvoraz_tr("Puerto para --server (por defecto 8080).", "Port for --server (default 8080)."));
+    printf("  --preview-change CURRENCY AMOUNT limited|unlimited MIN MAX|unbounded\n");
     printf("  --convert <origen> <destino> <monto_centimos>\n");
     printf("                    %s\n", progvoraz_tr("Convierte y descompone un monto en la moneda destino.", "Convert and decompose an amount into the target currency."));
     printf("  --convert-stock   %s\n", progvoraz_tr("Usa stock real al calcular el cambio de --convert.", "Use real stock when calculating --convert."));
@@ -82,6 +84,8 @@ static void print_version(void)
 /* funcion main: contiene la logica principal de esta operacion. */
 int main(int argc, char **argv)
 {
+    if (argc > 1 && strcmp(argv[1], "--preview-change") == 0)
+        return run_change_preview(argc, argv);
     const char *input = NULL;
     const char *output = NULL;
     const char *logpath = NULL;
