@@ -23,6 +23,11 @@ int cargar_stock_moneda(const char *nombreMoneda, BigIntArray *resultado);
  */
 int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock);
 
+/* Lee, ajusta y publica bajo un único bloqueo. Conserva stock_actualizado si falla. */
+int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice,
+                                       const BigInt *delta, int esSuma,
+                                       BigIntArray *stock_actualizado);
+
 /*
  * Valida que una moneda tenga igual cantidad de denominaciones y stock,
  * y que las denominaciones esten en orden descendente estricto.
