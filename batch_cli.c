@@ -9,6 +9,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <stdint.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -86,11 +87,11 @@ static const char *batch_note_invalid_range(void)
     return progvoraz_tr("rango invalido", "invalid range");
 }
 
-static void write_csv_header(FILE *out)
+static int write_csv_header(FILE *out)
 {
     const char *hdr_es[] = {"modo", "moneda", "monto", "resultado", "nota"};
     const char *hdr_en[] = {"mode", "currency", "amount", "result", "note"};
-    csv_write_row(out, progvoraz_lang_is_english() ? hdr_en : hdr_es, 5);
+    return csv_write_row(out, progvoraz_lang_is_english() ? hdr_en : hdr_es, 5);
 }
 
 static const char *batch_note_invalid_amount(void)
@@ -113,74 +114,142 @@ static const char *batch_note_no_solution(void)
     return progvoraz_tr("sin solucion", "no solution");
 }
 
-static char *batch_read_line(FILE *fp)
+/* Distinguish a normal EOF from an allocation/read error. Embedded NUL
+ * and control characters must not silently truncate or merge input tokens. */
+static char *batch_read_line(FILE *fp, int *ok, int *invalid)
 {
-    size_t capacidad = 4096;
-    size_t len = 0;
-    char *buffer = (char *)malloc(capacidad);
+    size_t capacity = 4096, length = 0;
     int ch;
-
-    if (buffer == NULL || fp == NULL)
+    char *buffer = malloc(capacity);
+    *invalid = 0;
+    if (!buffer)
     {
-        free(buffer);
+        *ok = 0;
         return NULL;
     }
 
-    while ((ch = fgetc(fp)) != EOF)
+    while ((ch = fgetc(fp)) != EOF && ch != '\n')
     {
-        if (ch == '\r')
-            continue;
-        if (ch == '\n')
-            break;
-
-        if (len + 1 >= capacidad)
+        if (length + 1 >= capacity)
         {
-            size_t nueva_capacidad = capacidad * 2;
-            char *nuevo = (char *)realloc(buffer, nueva_capacidad);
-            if (nuevo == NULL)
+            if (capacity > SIZE_MAX / 2)
             {
+                *ok = 0;
                 free(buffer);
                 return NULL;
             }
-            buffer = nuevo;
-            capacidad = nueva_capacidad;
+            size_t next = capacity * 2;
+            char *replacement = realloc(buffer, next);
+            if (!replacement)
+            {
+                *ok = 0;
+                free(buffer);
+                return NULL;
+            }
+            buffer = replacement;
+            capacity = next;
         }
-
-        buffer[len++] = (char)ch;
+        if (ch == 0)
+            *invalid = 1;
+        buffer[length++] = (char)ch;
     }
-
-    if (ch == EOF && len == 0)
+    if (ferror(fp))
+    {
+        *ok = 0;
+        free(buffer);
+        return NULL;
+    }
+    if (ch == EOF && length == 0)
     {
         free(buffer);
         return NULL;
     }
-
-    buffer[len] = '\0';
+    if (length && buffer[length - 1] == '\r')
+        --length;
+    for (size_t i = 0; i < length; ++i)
+        if ((unsigned char)buffer[i] < 32 && buffer[i] != '\t')
+            *invalid = 1;
+    buffer[length] = '\0';
     return buffer;
 }
 
-static void batch_build_result_summary(const BigIntArray *sol, char *resultado_buf, size_t resultado_buf_len)
+/* The input format is the original unquoted, at-most-four-column grammar.
+ * Reject extra fields instead of silently ignoring them. */
+static int batch_split(char *line, char **cols)
+{
+    char *p = line;
+    for (size_t i = 0; i < 4; ++i)
+    {
+        char *comma = strchr(p, ',');
+        if (comma)
+        {
+            if (i == 3)
+                return 0;
+            *comma = '\0';
+        }
+        cols[i] = trim(p);
+        if (!comma)
+            break;
+        p = comma + 1;
+    }
+    return 1;
+}
+
+/* Keep the legacy first-eight-denomination detail contract, but never
+ * truncate any integer. All arithmetic and allocation failures propagate. */
+static int batch_write_solution(FILE *out, const char *currency, const char *amount,
+                                const BigIntArray *denom, const BigIntArray *sol)
 {
     BigInt total = {0};
+    char *summary = NULL, *note = NULL;
+    int ok = 0;
+    size_t detail_len = 0, count = sol->len < 8 ? sol->len : 8;
+    if (sol->len != denom->len || !bigint_init(&total, "0"))
+        goto cleanup;
 
-    if (resultado_buf == NULL || resultado_buf_len == 0)
-        return;
-
-    resultado_buf[0] = '\0';
-    if (!bigint_init(&total, "0"))
-        return;
-
-    for (size_t i = 0; i < sol->len; i++)
+    for (size_t i = 0; i < sol->len; ++i)
     {
-        BigInt nuevo_total = {0};
-        if (!bigint_add(&total, &sol->items[i], &nuevo_total))
-            break;
-        bigint_free(&total);
-        total = nuevo_total;
+        if (!bigint_add(&total, &sol->items[i], &total))
+            goto cleanup;
+        if (i < count)
+        {
+            size_t a = strlen(denom->items[i].digits), b = strlen(sol->items[i].digits);
+            if (a > SIZE_MAX - b || a + b > SIZE_MAX - 2 ||
+                a + b + 2 == SIZE_MAX || detail_len > SIZE_MAX - 1 - (a + b + 2))
+                goto cleanup;
+            detail_len += a + b + 2;
+        }
     }
+    size_t total_len = strlen(total.digits);
+    if (total_len > SIZE_MAX - sizeof("OK total="))
+        goto cleanup;
+    summary = malloc(total_len + sizeof("OK total="));
+    note = malloc(detail_len + 1);
+    if (!summary || !note)
+        goto cleanup;
 
-    snprintf(resultado_buf, resultado_buf_len, "OK total=%s", total.digits != NULL ? total.digits : "0");
+    memcpy(summary, "OK total=", sizeof("OK total=") - 1);
+    memcpy(summary + sizeof("OK total=") - 1, total.digits, total_len + 1);
+    char *cursor = note;
+    for (size_t i = 0; i < count; ++i)
+    {
+        size_t a = strlen(denom->items[i].digits), b = strlen(sol->items[i].digits);
+        memcpy(cursor, denom->items[i].digits, a);
+        cursor += a;
+        *cursor++ = ':';
+        memcpy(cursor, sol->items[i].digits, b);
+        cursor += b;
+        *cursor++ = ';';
+    }
+    *cursor = '\0';
+    const char *row[] = {"", currency, amount, summary, note};
+    ok = csv_write_row(out, row, 5);
+
+cleanup:
+    free(summary);
+    free(note);
     bigint_free(&total);
+    return ok;
 }
 
 /* Prevent a write-mode output stream from truncating its CSV input.
@@ -289,33 +358,24 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
     /* Reuse core processing implemented below via helper. */
     {
         /* Cabecera CSV de salida */
-        write_csv_header(out);
+        ok = write_csv_header(out);
 
         size_t lineno = 0;
         char *linea = NULL;
-        while ((linea = batch_read_line(in)) != NULL)
+        int invalid = 0;
+        while (ok && (linea = batch_read_line(in, &ok, &invalid)) != NULL)
         {
             lineno++;
-            char *p = linea;
-            /* separar por comas en 4 campos max */
             char *cols[4] = {NULL, NULL, NULL, NULL};
-            /* for: itera segun int i = 0; i < 4; i++ para recorrer el bloque. */
-            for (int i = 0; i < 4; i++)
+            if (invalid || !batch_split(linea, cols))
             {
-                char *c = strchr(p, ',');
-                /* if: comprueba c antes de ejecutar esta rama. */
-                if (c)
-                {
-                    *c = '\0';
-                    cols[i] = trim(p);
-                    p = c + 1;
-                }
-                else
-                {
-                    cols[i] = trim(p);
-                    break;
-                }
+                const char *row[] = {"", "", "", "ERROR", progvoraz_tr("fila invalida", "invalid row")};
+                ok = csv_write_row(out, row, 5);
+                logger_error("Line %zu: invalid CSV row", lineno);
+                free(linea);
+                continue;
             }
+            if (!*cols[0] && !cols[1]) { free(linea); continue; }
 
             char modo = cols[0] && cols[0][0] ? (char)tolower((unsigned char)cols[0][0]) : 'a';
             char *moneda = cols[1] ? cols[1] : "";
@@ -345,14 +405,14 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             if (!valid_batch_mode(cols[0]))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", progvoraz_tr("modo invalido", "invalid mode")};
-                csv_write_row(out, row, 5);
+                ok = csv_write_row(out, row, 5);
                 free(linea);
                 continue;
             }
             if (!parse_coin_range(cols[3], &min_m, &max_m))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_range()};
-                csv_write_row(out, row, 5);
+                ok = csv_write_row(out, row, 5);
                 logger_error("Line %zu: invalid coin range", lineno);
                 free(linea);
                 continue;
@@ -363,13 +423,12 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             BigIntArray stock = {0};
             BigInt monto = {0};
             BigIntArray sol = {0};
-            char resultado_buf[256] = "";
 
             /* if: comprueba !bigint_init(&monto, monto_txt) antes de ejecutar esta rama. */
             if (!bigint_init(&monto, monto_txt))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_amount()};
-                csv_write_row(out, row, 5);
+                ok = csv_write_row(out, row, 5);
                 logger_error("Line %zu: invalid amount: %s", lineno, monto_txt);
                 bigint_free(&monto);
                 free(linea);
@@ -380,7 +439,7 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             if (!cargar_denominaciones_moneda(moneda, &denom))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_currency_not_found()};
-                csv_write_row(out, row, 5);
+                ok = csv_write_row(out, row, 5);
                 logger_error("Line %zu: currency not found: %s", lineno, moneda);
                 bigint_free(&monto);
                 free(linea);
@@ -395,7 +454,7 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
                 if (!cargar_stock_moneda(moneda, &stock))
                 {
                     const char *row[] = {"", "", monto_txt, "ERROR", batch_note_stock_not_found()};
-                    csv_write_row(out, row, 5);
+                    ok = csv_write_row(out, row, 5);
                     logger_error("Line %zu: stock not found: %s", lineno, moneda);
                     bigint_free(&monto);
                     bigint_array_free(&denom);
@@ -425,24 +484,13 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             /* if: comprueba found antes de ejecutar esta rama. */
             if (found)
             {
-                /* serializar solucion simple: contar monedas totales y lista */
-                batch_build_result_summary(&sol, resultado_buf, sizeof(resultado_buf));
-                char note[512] = "";
-                /* for: itera segun size_t i = 0; i < sol.len && i < 8; i++ para recorrer el bloque. */
-                for (size_t i = 0; i < sol.len && i < 8; i++)
-                {
-                    char tmp[64];
-                    snprintf(tmp, sizeof(tmp), "%s:%s;", denom.items[i].digits, sol.items[i].digits);
-                    strncat(note, tmp, sizeof(note) - strlen(note) - 1);
-                }
-                const char *row[] = {"", moneda, monto_txt, resultado_buf, note};
-                csv_write_row(out, row, 5);
+                ok = batch_write_solution(out, moneda, monto_txt, &denom, &sol);
                 logger_info("Linea %zu: OK %s %s", lineno, moneda, monto_txt);
             }
             else
             {
                 const char *row[] = {"", moneda, monto_txt, "NO", batch_note_no_solution()};
-                csv_write_row(out, row, 5);
+                ok = csv_write_row(out, row, 5);
                 logger_info("Linea %zu: no solution %s %s", lineno, moneda, monto_txt);
             }
 
@@ -455,11 +503,13 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
     }
 
     /* if: comprueba in antes de ejecutar esta rama. */
-    if (in)
-        fclose(in);
+    if (in && fclose(in) != 0)
+        ok = 0;
     /* if: comprueba out && out != stdout antes de ejecutar esta rama. */
-    if (out && out != stdout)
-        fclose(out);
+    if (out && fflush(out) != 0)
+        ok = 0;
+    if (out && out != stdout && fclose(out) != 0)
+        ok = 0;
     /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (rutaLog)
         logger_close();
@@ -482,32 +532,24 @@ int batch_process_stream(const char *rutaLog)
     }
 
     /* Cabecera CSV de salida */
-    write_csv_header(stdout);
+    int ok = write_csv_header(stdout);
 
     size_t lineno = 0;
     char *linea = NULL;
-    while ((linea = batch_read_line(stdin)) != NULL)
+    int invalid = 0;
+    while (ok && (linea = batch_read_line(stdin, &ok, &invalid)) != NULL)
     {
         lineno++;
-        char *p = linea;
         char *cols[4] = {NULL, NULL, NULL, NULL};
-        /* for: itera segun int i = 0; i < 4; i++ para recorrer el bloque. */
-        for (int i = 0; i < 4; i++)
+        if (invalid || !batch_split(linea, cols))
         {
-            char *c = strchr(p, ',');
-            /* if: comprueba c antes de ejecutar esta rama. */
-            if (c)
-            {
-                *c = '\0';
-                cols[i] = trim(p);
-                p = c + 1;
-            }
-            else
-            {
-                cols[i] = trim(p);
-                break;
-            }
+            const char *row[] = {"", "", "", "ERROR", progvoraz_tr("fila invalida", "invalid row")};
+            ok = csv_write_row(stdout, row, 5);
+            logger_error("Line %zu: invalid CSV row", lineno);
+            free(linea);
+            continue;
         }
+        if (!*cols[0] && !cols[1]) { free(linea); continue; }
 
         char modo = cols[0] && cols[0][0] ? (char)tolower((unsigned char)cols[0][0]) : 'a';
         char *moneda = cols[1] ? cols[1] : "";
@@ -535,14 +577,14 @@ int batch_process_stream(const char *rutaLog)
         if (!valid_batch_mode(cols[0]))
         {
             const char *row[] = {"", "", monto_txt, "ERROR", progvoraz_tr("modo invalido", "invalid mode")};
-            csv_write_row(stdout, row, 5);
+            ok = csv_write_row(stdout, row, 5);
             free(linea);
             continue;
         }
         if (!parse_coin_range(cols[3], &min_m, &max_m))
         {
             const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_range()};
-            csv_write_row(stdout, row, 5);
+            ok = csv_write_row(stdout, row, 5);
             logger_error("Line %zu: invalid coin range", lineno);
             free(linea);
             continue;
@@ -559,7 +601,7 @@ int batch_process_stream(const char *rutaLog)
         if (!bigint_init(&monto, monto_txt))
         {
             const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_amount()};
-            csv_write_row(stdout, row, 5);
+            ok = csv_write_row(stdout, row, 5);
             logger_error("Line %zu: invalid amount: %s", lineno, monto_txt);
             bigint_free(&monto);
             free(linea);
@@ -570,7 +612,7 @@ int batch_process_stream(const char *rutaLog)
         if (!cargar_denominaciones_moneda(moneda, &denom))
         {
             const char *row[] = {"", "", monto_txt, "ERROR", batch_note_currency_not_found()};
-            csv_write_row(stdout, row, 5);
+            ok = csv_write_row(stdout, row, 5);
             logger_error("Line %zu: currency not found: %s", lineno, moneda);
             bigint_free(&monto);
             free(linea);
@@ -585,7 +627,7 @@ int batch_process_stream(const char *rutaLog)
             if (!cargar_stock_moneda(moneda, &stock))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_stock_not_found()};
-                csv_write_row(stdout, row, 5);
+                ok = csv_write_row(stdout, row, 5);
                 logger_error("Line %zu: stock not found: %s", lineno, moneda);
                 bigint_free(&monto);
                 bigint_array_free(&denom);
@@ -615,24 +657,13 @@ int batch_process_stream(const char *rutaLog)
         /* if: comprueba found antes de ejecutar esta rama. */
         if (found)
         {
-            char resultado_buf[256];
-            batch_build_result_summary(&sol, resultado_buf, sizeof(resultado_buf));
-            char note[512] = "";
-            /* for: itera segun size_t i = 0; i < sol.len && i < 8; i++ para recorrer el bloque. */
-            for (size_t i = 0; i < sol.len && i < 8; i++)
-            {
-                char tmp[64];
-                snprintf(tmp, sizeof(tmp), "%s:%s;", denom.items[i].digits, sol.items[i].digits);
-                strncat(note, tmp, sizeof(note) - strlen(note) - 1);
-            }
-            const char *row[] = {"", moneda, monto_txt, resultado_buf, note};
-            csv_write_row(stdout, row, 5);
+            ok = batch_write_solution(stdout, moneda, monto_txt, &denom, &sol);
             logger_info("Linea %zu: OK %s %s", lineno, moneda, monto_txt);
         }
         else
         {
             const char *row[] = {"", moneda, monto_txt, "NO", batch_note_no_solution()};
-            csv_write_row(stdout, row, 5);
+            ok = csv_write_row(stdout, row, 5);
             logger_info("Linea %zu: no solution %s %s", lineno, moneda, monto_txt);
         }
 
@@ -646,5 +677,6 @@ int batch_process_stream(const char *rutaLog)
     /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (rutaLog)
         logger_close();
-    return 1;
+    if (fflush(stdout) != 0) ok = 0;
+    return ok;
 }
