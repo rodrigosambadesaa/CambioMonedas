@@ -5,6 +5,7 @@
 #include <string.h>
 
 static FILE *g_log = NULL;
+static int g_log_failed = 0;
 
 /* funcion logger_init: contiene la logica principal de esta operacion. */
 int logger_init(const char *path)
@@ -17,19 +18,28 @@ int logger_init(const char *path)
         fclose(g_log);
         g_log = NULL;
     }
+    g_log_failed = 0;
     g_log = fopen(path, "a");
     return g_log != NULL;
 }
 
 /* funcion logger_close: contiene la logica principal de esta operacion. */
-void logger_close(void)
+int logger_close_checked(void)
 {
-    /* if: comprueba g_log antes de ejecutar esta rama. */
+    int ok = !g_log_failed;
     if (g_log)
     {
-        fclose(g_log);
+        if (fclose(g_log) != 0)
+            ok = 0;
         g_log = NULL;
     }
+    g_log_failed = 0;
+    return ok;
+}
+
+void logger_close(void)
+{
+    (void)logger_close_checked();
 }
 
 /* funcion logger_vlog: contiene la logica principal de esta operacion. */
@@ -48,6 +58,7 @@ static void logger_vlog(const char *prefix, const char *fmt, va_list ap)
     va_end(measure);
     if (length < 0)
     {
+        g_log_failed = 1;
         fputs("ERROR: diagnostic formatting failed\n", stderr);
         return;
     }
@@ -55,6 +66,7 @@ static void logger_vlog(const char *prefix, const char *fmt, va_list ap)
     char *message = malloc((size_t)length + 1);
     if (!message)
     {
+        g_log_failed = 1;
         fputs("ERROR: diagnostic allocation failed\n", stderr);
         return;
     }
@@ -63,6 +75,7 @@ static void logger_vlog(const char *prefix, const char *fmt, va_list ap)
     if (written != length)
     {
         free(message);
+        g_log_failed = 1;
         fputs("ERROR: diagnostic formatting failed\n", stderr);
         return;
     }
@@ -84,7 +97,10 @@ static void logger_vlog(const char *prefix, const char *fmt, va_list ap)
     if (ok)
         ok = fputc('\n', g_log) != EOF;
     if (fflush(g_log) == EOF || !ok)
+    {
+        g_log_failed = 1;
         fputs("ERROR: diagnostic write failed\n", stderr);
+    }
 }
 
 /* funcion logger_info: contiene la logica principal de esta operacion. */
