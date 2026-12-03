@@ -63,6 +63,7 @@ jobs:
         if: runner.os == 'macOS'
         run: make test
       - name: Diagnostic log injection regression
+        shell: bash
         run: |
           gcc -std=c2x -Wall -Wextra -Wpedantic -I. tests/test_logger.c logger.c -o diagnostic_logger_test
           log_file=$(mktemp)
