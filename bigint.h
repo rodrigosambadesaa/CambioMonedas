@@ -16,6 +16,9 @@ typedef struct
     vectorP storage;
 } BigIntArray;
 
+/* Initialize from nonempty ASCII decimal digits; normalize leading zeros.
+ * Arithmetic operands must be initialized canonical nonnegative numbers.
+ * Failed arithmetic operations leave initialized destinations unchanged. */
 int bigint_init(BigInt *n, const char *text);
 int bigint_set(BigInt *dest, const BigInt *src);
 void bigint_free(BigInt *n);
