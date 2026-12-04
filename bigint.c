@@ -52,11 +52,21 @@ static int texto_valido_entero_no_negativo(const char *text)
         /* if: comprueba !isdigit((unsigned char)text[i]) antes de ejecutar esta rama. */
         // El objetivo de este if es verificar si el carácter actual no es un dígito numérico. La función isdigit() devuelve un valor distinto de cero si el carácter es un dígito, y cero en caso contrario.
         // Se utiliza (unsigned char) para evitar problemas con caracteres con signo en sistemas donde char es signed por defecto. Si se encuentra un carácter que no es un dígito, se retorna 0, indicando que el texto no es un entero no negativo válido.
-        if (!isdigit((unsigned char)text[i]))
+        if (text[i] < '0' || text[i] > '9')
             return 0;
     }
 
     return 1;
+}
+
+/* Arithmetic accepts only canonical, initialized decimal representations.
+ * A public struct can otherwise carry an empty string, a non-digit or
+ * a noncanonical zero that breaks the long-division invariant.
+ */
+static int bigint_valido(const BigInt *n)
+{
+    return n && texto_valido_entero_no_negativo(n->digits) &&
+        (n->digits[0] != '0' || n->digits[1] == '\0');
 }
 
 /* *normalizar: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
@@ -120,7 +130,7 @@ int bigint_set(BigInt *dest, const BigInt *src)
     // El objetivo de este if es verificar si los punteros 'dest' o 'src' son nulos, o si 'src->digits' es nulo. En cualquiera de estos casos, no se puede realizar la operación de copia.
     // Al retornar 0 en este caso, se indica que la operación de copia no se pudo realizar debido a parámetros inválidos.
     // Explicación lógica detallada del funcionamiento: Si 'dest' es NULL, significa que no hay una estructura BigInt válida para recibir la copia. Si 'src' es NULL o 'src->digits' es NULL, significa que no hay un número grande válido para copiar. Por lo tanto, se retorna 0 para indicar que la operación de copia no se pudo completar correctamente.
-    if (dest == NULL || src == NULL || src->digits == NULL)
+    if (dest == NULL || !bigint_valido(src))
         return 0;
 
     copia = duplicar(src->digits);
@@ -201,13 +211,15 @@ int bigint_add(const BigInt *a, const BigInt *b, BigInt *out)
     int carry = 0;
 
     /* if: comprueba a == NULL || b == NULL || out == NULL || a->digits == NULL || b->digi... antes de ejecutar esta rama. */
-    if (a == NULL || b == NULL || out == NULL || a->digits == NULL || b->digits == NULL)
+    if (out == NULL || !bigint_valido(a) || !bigint_valido(b))
         return 0;
 
     la = strlen(a->digits);
     lb = strlen(b->digits);
     maxlen = la > lb ? la : lb;
 
+    if (maxlen > SIZE_MAX - 2)
+        return 0;
     tmp = (char *)malloc(maxlen + 2);
     /* if: comprueba tmp == NULL antes de ejecutar esta rama. */
     if (tmp == NULL)
@@ -252,7 +264,7 @@ int bigint_subtract(const BigInt *a, const BigInt *b, BigInt *out)
     int borrow = 0;
 
     /* if: comprueba a == NULL || b == NULL || out == NULL || a->digits == NULL || b->digi... antes de ejecutar esta rama. */
-    if (a == NULL || b == NULL || out == NULL || a->digits == NULL || b->digits == NULL)
+    if (out == NULL || !bigint_valido(a) || !bigint_valido(b))
         return 0;
 
     /* if: comprueba bigint_compare(a, b) < 0 antes de ejecutar esta rama. */
@@ -316,7 +328,7 @@ int bigint_multiply(const BigInt *a, const BigInt *b, BigInt *out)
     char *tmp;
 
     /* if: comprueba a == NULL || b == NULL || out == NULL || a->digits == NULL || b->digi... antes de ejecutar esta rama. */
-    if (a == NULL || b == NULL || out == NULL || a->digits == NULL || b->digits == NULL)
+    if (out == NULL || !bigint_valido(a) || !bigint_valido(b))
         return 0;
 
     /* if: comprueba bigint_is_zero(a) || bigint_is_zero(b) antes de ejecutar esta rama. */
@@ -417,7 +429,7 @@ int bigint_divmod(const BigInt *a, const BigInt *b, BigInt *quotient, BigInt *re
     if (a == NULL || b == NULL || quotient == NULL || remainder == NULL || quotient == remainder)
         return 0;
     /* if: comprueba a->digits == NULL || b->digits == NULL antes de ejecutar esta rama. */
-    if (a->digits == NULL || b->digits == NULL)
+    if (!bigint_valido(a) || !bigint_valido(b))
         return 0;
     /* if: comprueba bigint_is_zero(b) antes de ejecutar esta rama. */
     if (bigint_is_zero(b))
@@ -580,9 +592,17 @@ int bigint_array_set(BigIntArray *arr, size_t idx, const BigInt *value)
  */
 int bigint_array_resize(BigIntArray *arr, size_t new_len)
 {
-    if (!arr || !arr->storage || new_len > (size_t)ULONG_MAX ||
+    if (!arr || new_len > (size_t)ULONG_MAX ||
         new_len > SIZE_MAX / sizeof(BigInt))
         return 0;
+
+    /* A zero-initialized array is a valid empty destination, like C++. */
+    if (!arr->storage)
+    {
+        if (arr->items || arr->len != 0)
+            return 0;
+        return new_len == 0 || bigint_array_create(arr, new_len);
+    }
 
     const size_t previous = arr->len;
     if (new_len == previous)

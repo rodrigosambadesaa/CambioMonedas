@@ -914,8 +914,39 @@ static void test_bigint_array_transaction_contract(void)
     bigint_array_free(&array);
 }
 
+static void test_bigint_invalid_representation(void)
+{
+    BigInt valid = {0}, out = {0}, rem = {0};
+    check_int(bigint_init(&valid, "42"), "valid operand");
+    check_int(bigint_init(&out, "777"), "sentinel output");
+    check_int(bigint_init(&rem, "888"), "sentinel remainder");
+    const char *invalid[] = {"", "x", "00", "-1", "1x", "\xff"};
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i)
+    {
+        BigInt malformed = {(char *)invalid[i]};
+        check_int(!bigint_set(&out, &malformed), "reject malformed copy");
+        check_int(!bigint_add(&valid, &malformed, &out), "reject malformed add");
+        check_int(!bigint_subtract(&valid, &malformed, &out), "reject malformed subtract");
+        check_int(!bigint_multiply(&valid, &malformed, &out), "reject malformed multiply");
+        check_int(!bigint_divmod(&valid, &malformed, &out, &rem), "reject malformed divisor");
+        check_int(strcmp(out.digits, "777") == 0 && strcmp(rem.digits, "888") == 0,
+            "invalid operands preserve destinations");
+    }
+    check_int(!bigint_init(&out, "\xff"), "reject non-ASCII input");
+    BigIntArray fresh = {0};
+    check_int(bigint_array_resize(&fresh, 0), "zero-initialized empty resize");
+    check_int(bigint_array_resize(&fresh, 3), "grow zero-initialized array");
+    check_int(fresh.len == 3 && fresh.items && strcmp(fresh.items[2].digits, "0") == 0,
+        "fresh array initialized to zero");
+    bigint_array_free(&fresh);
+    bigint_free(&valid);
+    bigint_free(&out);
+    bigint_free(&rem);
+}
+
 int main(void)
 {
+    test_bigint_invalid_representation();
     test_bigint_array_transaction_contract();
     test_bigint_destination_contract();
     test_nearest_minimum_prefers_fewest_feasible();
