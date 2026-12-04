@@ -34,6 +34,26 @@ if not args.valgrind and not args.quick:
 if args.valgrind:
     pairs = pairs[::10] + [("0", "123456789"), ("99999999999", "0")]
 
+# Explicitly cover the division dispatch boundary and general-buffer
+# invariants independently of the arithmetic used to construct the dividend.
+# Include decimal strings whose quotient has long internal runs of zeroes.
+division_pairs = [
+    ("0", "4294967296"),
+    ("4294967295", "4294967296"),
+    ("4294967296", "4294967296"),
+    ("4294967297", "4294967296"),
+    ("9" * 150, str(2**32 - 1)),
+    ("9" * 150, str(2**32)),
+]
+if not args.valgrind:
+    for size in ([20, 128] if args.quick else [20, 128, 512, 2048]):
+        divisor = int("9" * size)
+        quotient = int("1" + "0" * (size // 2) + "9")
+        for remainder in (0, 1, divisor - 1):
+            division_pairs.append((str(divisor * quotient + remainder), str(divisor)))
+else:
+    division_pairs = division_pairs[:4]
+
 base = [args.binary]
 if args.valgrind:
     base = ["valgrind", "--quiet", "--leak-check=full",
@@ -63,6 +83,17 @@ for a_text, b_text in pairs:
                 f"got={actual[:100]!r}; stderr={completed.stderr[-2000:]}"
             )
         tested += 1
+
+for a_text, b_text in division_pairs:
+    q, r = divmod(int(a_text), int(b_text))
+    completed = subprocess.run([*base, "div", a_text, b_text],
+                               text=True, capture_output=True, timeout=90)
+    expected = f"{q} {r}"
+    if completed.returncode != 0 or completed.stdout.strip() != expected:
+        raise AssertionError(
+            f"division boundary with {len(a_text)}/{len(b_text)} digits: "
+            f"exit={completed.returncode}; stderr={completed.stderr[-2000:]}")
+    tested += 1
 
 # Division by zero, unsupported negative BigInt, malformed string, and
 # subtraction below zero must fail safely (not crash or print a result).
