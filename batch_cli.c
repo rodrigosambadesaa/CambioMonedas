@@ -511,8 +511,8 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
     if (out && out != stdout && fclose(out) != 0)
         ok = 0;
     /* if: comprueba rutaLog antes de ejecutar esta rama. */
-    if (rutaLog)
-        logger_close();
+    if (rutaLog && !logger_close_checked())
+        ok = 0;
     return ok;
 }
 
@@ -675,8 +675,8 @@ int batch_process_stream(const char *rutaLog)
     }
 
     /* if: comprueba rutaLog antes de ejecutar esta rama. */
-    if (rutaLog)
-        logger_close();
+    if (rutaLog && !logger_close_checked())
+        ok = 0;
     if (fflush(stdout) != 0) ok = 0;
     return ok;
 }
