@@ -24,6 +24,8 @@ jobs:
           ref: main
           path: .ci/ports/csharp
           persist-credentials: false
+      - name: Test inventory counting and mapping semantics
+        run: python3 tests/test_source_parity_inventory.py
       - name: Record line and byte counts with exact source revisions
         run: |
           python3 tests/source_parity_inventory.py --cpp .ci/ports/cpp --csharp .ci/ports/csharp > source-inventory.md

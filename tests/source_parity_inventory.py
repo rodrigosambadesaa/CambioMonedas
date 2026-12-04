@@ -45,6 +45,60 @@ MODULES = [
 ]
 
 
+# Separate logical groups from the individual-file targets. A port may split
+# a C module across implementation files rather than duplicating headers.
+# Each group counts distinct files exactly once, not every fallback candidate.
+GROUPS = [
+    ("Entry point and CLI dispatch", ("main.c",),
+     ("main.cpp", "portable_cli.cpp", "portable_cli.h"),
+     ("ProgVorazCs.Console/Program.cs", "ProgVorazCs.Console/CliHost.cs")),
+    ("Currency repository and inventory", ("moneda_gestion.c", "moneda_gestion.h"),
+     ("moneda_gestion.cpp", "moneda_gestion.h"),
+     ("ProgVorazCs.Core/CurrencyRepository.cs", "ProgVorazCs.Core/StockLedger.cs",
+      "ProgVorazCs.Core/CurrencyData.cs")),
+    ("Exchange rates", ("exchange_api.c", "exchange_api.h"),
+     ("exchange_api.cpp", "exchange_api.h"),
+     ("ProgVorazCs.Core/ExchangeRates.cs", "ProgVorazCs.Core/ExactExchangeRate.cs")),
+    ("Change computation", ("algoritmo_cambio.c", "algoritmo_cambio.h", "change_preview.h"),
+     ("algoritmo_cambio.cpp", "algoritmo_cambio.h", "change_preview.h"),
+     ("ProgVorazCs.Core/EnhancedChangeEngine.cs", "ProgVorazCs.Core/ChangeCalculator.cs",
+      "ProgVorazCs.Core/ChangePreview.cs", "ProgVorazCs.Core/SpecificExchange.cs")),
+    ("Native window interface", ("gui_window.c",),
+     ("gui_window.cpp",),
+     ("ProgVorazCs.Gui/Form1.cs", "ProgVorazCs.Gui/Form1.Designer.cs",
+      "ProgVorazCs.Gui/Program.cs")),
+    ("Batch processing", ("batch_cli.c", "batch_cli.h"),
+     ("batch_cli.cpp", "batch_cli.h"),
+     ("ProgVorazCs.Core/BatchCli.cs",)),
+    ("HTTP service", ("server_http.c", "server_http.h", "http_request_parser.h"),
+     ("server_http.cpp", "server_http.h", "http_request_parser.h"),
+     ("ProgVorazCs.Core/LocalHttpServer.cs",)),
+]
+
+
+def measure_group(root, names):
+    """Report each distinct path, even when a group is incomplete."""
+    present = []
+    missing = []
+    for name in dict.fromkeys(names):
+        result = measure(root, (name,))
+        if result is None:
+            missing.append(name)
+        else:
+            present.append(result)
+    return present, missing
+
+
+def group_cell(group, reference_lines=None):
+    present, missing = group
+    lines = sum(item[1] for item in present)
+    size = sum(item[2] for item in present)
+    percent = f"; {lines / reference_lines * 100:.1f}%" if reference_lines else ""
+    files = ", ".join(f"`{item[0]}`" for item in present)
+    absent = "; missing: " + ", ".join(f"`{name}`" for name in missing) if missing else ""
+    return f"{lines:,} lines; {size:,} bytes{percent} — {files}{absent}"
+
+
 def revision(root):
     return subprocess.check_output(
         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
@@ -141,12 +195,16 @@ def main():
         mappings.append((path, cpp, cs))
 
     counts = {"C++": {}, "C#": {}}
+    selected = {"C++": set(), "C#": set()}
     for reference, cpp, cs in mappings:
         c = measure(args.c, (reference,))
         if c is None:
             raise SystemExit(f"Reference module disappeared: {reference}")
         cpp_measurement = measure(args.cpp, cpp)
         cs_measurement = measure(args.csharp, cs)
+        for language, measurement in (("C++", cpp_measurement), ("C#", cs_measurement)):
+            if measurement:
+                selected[language].add(measurement[0])
         cpp_status = deviation(c, cpp_measurement, args.cpp_tolerance)
         cs_status = deviation(c, cs_measurement, args.csharp_tolerance)
         for language, status in (("C++", cpp_status), ("C#", cs_status)):
@@ -160,6 +218,36 @@ def main():
         print(f"- {language}: {values.get('WITHIN', 0)} within target, "
               f"{values.get('OUTSIDE', 0)} outside target, {values.get('MISSING', 0)} missing.")
 
+    print("\n## Logical module groups (separate from individual-file targets)\n")
+    print("Group membership is explicit and can overlap other groups. Do not sum group rows.")
+    print("| Module | C | C++ | C# |")
+    print("|---|---|---|---|")
+    for title, c_names, cpp_names, cs_names in GROUPS:
+        groups = [measure_group(root, names) for root, names in
+                  zip(roots, (c_names, cpp_names, cs_names))]
+        reference_lines = sum(item[1] for item in groups[0][0])
+        print(f"| {title} | {group_cell(groups[0])} | "
+              f"{group_cell(groups[1], reference_lines)} | "
+              f"{group_cell(groups[2], reference_lines)} |")
+
+    print("\n## Unique tracked-file totals (no repeated mappings)\n")
+    print("| Language | Text files | Text lines | Text bytes | Generated/binary files | Generated/binary bytes |")
+    print("|---|---:|---:|---:|---:|---:|")
+    for language, root in zip(("C", "C++", "C#"), roots):
+        source_count = source_lines = source_bytes = binary_count = binary_bytes = 0
+        for path in tracked_files(root):
+            if is_generated_or_binary(root, path):
+                binary_count += 1
+                binary_bytes += (root / path).stat().st_size
+            else:
+                result = measure(root, (path,))
+                if result is not None:
+                    source_count += 1
+                    source_lines += result[1]
+                    source_bytes += result[2]
+        print(f"| {language} | {source_count:,} | {source_lines:,} | "
+              f"{source_bytes:,} | {binary_count:,} | {binary_bytes:,} |")
+
     print("\n## Generated and binary files (bytes only; excluded from source targets)\n")
     print("| C reference | C bytes | C++ bytes | C# bytes |")
     print("|---|---:|---:|---:|")
@@ -172,7 +260,8 @@ def main():
 
     print("\n## Additional modules and files in each port\n")
     for language, root, index in (("C++", args.cpp, 1), ("C#", args.csharp, 2)):
-        known_candidates = {candidate for mapping in mappings for candidate in mapping[index]}
+        # A fallback that was not selected still needs to appear in the report.
+        known_candidates = set(selected[language])
         known_candidates.update(generated)
         print(f"### {language}")
         for path in tracked_files(root):
