@@ -182,6 +182,11 @@ jobs:
           gcc -std=c2x -Wall -Wextra -Wpedantic -O2 -I. tests/test_bigint_algoritmo.c vector_dinamico.c bigint.c algoritmo_cambio.c -o .dist/test_progvoraz.exe
           .\.dist\test_progvoraz.exe
 
+      - name: Strict CSV byte framing (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python tests/test_batch_validation.py ./progvoraz.exe
+
       - name: Smoke test (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

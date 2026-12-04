@@ -16,6 +16,8 @@
 #include <stdint.h>
 #ifdef _WIN32
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 #else
 #include <sys/stat.h>
 #include <unistd.h>
@@ -424,7 +426,7 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
         return 0;
     }
 
-    in = fopen(rutaEntrada, "r");
+    in = fopen(rutaEntrada, "rb");
     /* if: comprueba !in antes de ejecutar esta rama. */
     if (!in)
     {
@@ -634,6 +636,16 @@ int batch_process_stream(const char *rutaLog)
         return 0;
     }
 
+    /* Windows text streams can interpret Ctrl-Z as EOF. The CSV parser,
+     * not the C runtime, must decide which bytes invalidate a record. */
+#ifdef _WIN32
+    int previous_mode = _setmode(_fileno(stdin), _O_BINARY);
+    if (previous_mode == -1)
+    {
+        if (rutaLog) logger_close();
+        return 0;
+    }
+#endif
     /* Cabecera CSV de salida */
     int ok = write_csv_header(stdout);
 
@@ -781,5 +793,8 @@ int batch_process_stream(const char *rutaLog)
     if (rutaLog && !logger_close_checked())
         ok = 0;
     if (fflush(stdout) != 0) ok = 0;
+#ifdef _WIN32
+    if (_setmode(_fileno(stdin), previous_mode) == -1) ok = 0;
+#endif
     return ok;
 }
