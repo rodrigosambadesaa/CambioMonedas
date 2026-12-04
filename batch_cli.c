@@ -1,3 +1,7 @@
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "batch_cli.h"
 #include "bigint.h"
 #include "moneda_gestion.h"
@@ -14,6 +18,8 @@
 #include <windows.h>
 #else
 #include <sys/stat.h>
+#include <unistd.h>
+#include <errno.h>
 #endif
 
 /* funcion trim: contiene la logica principal de esta operacion. */
@@ -306,11 +312,97 @@ static int batch_safe_output_target(const char *path)
     return 1;
 }
 
+/* Staging must reside beside the final destination so publication cannot
+ * cross filesystem boundaries. Refuse devices, directories and symlinks.
+ */
+static int batch_regular_destination(const char *path)
+{
+    if (!path || !*path) return 0;
+#ifdef _WIN32
+    DWORD attrs = GetFileAttributesA(path);
+    if (attrs == INVALID_FILE_ATTRIBUTES)
+    {
+        DWORD error = GetLastError();
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+    }
+    return !(attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT |
+                      FILE_ATTRIBUTE_DEVICE));
+#else
+    struct stat status;
+    if (lstat(path, &status) == 0)
+        return S_ISREG(status.st_mode);
+    return errno == ENOENT;
+#endif
+}
+
+/* The caller owns the returned path and must remove it on every failure. */
+static FILE *batch_open_stage(const char *destination, char **staging)
+{
+    *staging = NULL;
+    if (!batch_regular_destination(destination))
+        return NULL;
+#ifdef _WIN32
+    char absolute[MAX_PATH], temporary[MAX_PATH];
+    char *filename = NULL;
+    DWORD length = GetFullPathNameA(destination, MAX_PATH, absolute, &filename);
+    if (!length || length >= MAX_PATH || !filename)
+        return NULL;
+    *filename = '\0';
+    if (!GetTempFileNameA(absolute, "csv", 0, temporary))
+        return NULL;
+    char *path = malloc(strlen(temporary) + 1);
+    if (!path)
+    {
+        remove(temporary);
+        return NULL;
+    }
+    strcpy(path, temporary);
+    FILE *stream = fopen(path, "w");
+#else
+    size_t len = strlen(destination);
+    if (len > SIZE_MAX - sizeof(".tmp.XXXXXX"))
+        return NULL;
+    char *path = malloc(len + sizeof(".tmp.XXXXXX"));
+    if (!path) return NULL;
+    snprintf(path, len + sizeof(".tmp.XXXXXX"), "%s.tmp.XXXXXX", destination);
+    int fd = mkstemp(path);
+    if (fd < 0)
+    {
+        free(path);
+        return NULL;
+    }
+    FILE *stream = fdopen(fd, "w");
+    if (!stream) close(fd);
+#endif
+    if (!stream)
+    {
+        remove(path);
+        free(path);
+        return NULL;
+    }
+    *staging = path;
+    return stream;
+}
+
+static int batch_publish_stage(const char *staging, const char *destination)
+{
+    if (!batch_safe_output_target(destination) ||
+        !batch_regular_destination(destination))
+        return 0;
+#ifdef _WIN32
+    return MoveFileExA(staging, destination,
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(staging, destination) == 0;
+#endif
+}
+
 /* funcion batch_process_file: contiene la logica principal de esta operacion. */
 int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const char *rutaLog)
 {
     FILE *in = NULL;
     FILE *out = NULL;
+    char *staging = NULL;
     int ok = 1;
     /* if: comprueba rutaEntrada == NULL antes de ejecutar esta rama. */
     if (rutaEntrada == NULL)
@@ -343,7 +435,7 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
         return 0;
     }
 
-    out = rutaSalida ? fopen(rutaSalida, "w") : stdout;
+    out = rutaSalida ? batch_open_stage(rutaSalida, &staging) : stdout;
     /* if: comprueba !out antes de ejecutar esta rama. */
     if (!out)
     {
@@ -513,6 +605,17 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
     /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (rutaLog && !logger_close_checked())
         ok = 0;
+
+    /* Only a fully successful computation may replace the old CSV. */
+    if (staging)
+    {
+        if (ok && (batch_is_same_existing_file(rutaEntrada, rutaSalida) ||
+                   batch_is_same_existing_file(rutaLog, rutaSalida) ||
+                   !batch_publish_stage(staging, rutaSalida)))
+            ok = 0;
+        if (!ok) remove(staging);
+        free(staging);
+    }
     return ok;
 }
 
