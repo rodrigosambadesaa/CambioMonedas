@@ -944,8 +944,43 @@ static void test_bigint_invalid_representation(void)
     bigint_free(&rem);
 }
 
+static void test_bigint_word_division(void)
+{
+    BigInt a = {0}, b = {0}, q = {0}, r = {0}, expected = {0};
+    char huge[10001], ones[10001];
+    memset(huge, '9', 10000);
+    memset(ones, '1', 10000);
+    huge[10000] = ones[10000] = '\0';
+    check_int(bigint_init(&a, huge) && bigint_init(&b, "9"), "word division setup");
+    check_int(bigint_divmod(&a, &b, &q, &r), "10000-digit division by nine");
+    check_int(q.digits && strcmp(q.digits, ones) == 0 &&
+              r.digits && strcmp(r.digits, "0") == 0, "linear division exact result");
+
+    check_int(bigint_init(&expected, "123456789012345678901234567890"), "expected quotient");
+    const char *divisors[] = {"1", "4294967295", "4294967296"};
+    const char *remainders[] = {"0", "4294967294", "4294967295"};
+    for (size_t i = 0; i < 3; ++i)
+    {
+        check_int(bigint_init(&b, divisors[i]) && bigint_init(&r, remainders[i]),
+                  "word boundary setup");
+        check_int(bigint_multiply(&expected, &b, &a) && bigint_add(&a, &r, &a),
+                  "construct exact dividend");
+        check_int(bigint_divmod(&a, &b, &a, &b), "division aliases both inputs");
+        check_int(a.digits && strcmp(a.digits, expected.digits) == 0 &&
+                  b.digits && strcmp(b.digits, remainders[i]) == 0,
+                  "word boundary quotient and remainder");
+    }
+
+    bigint_free(&a);
+    bigint_free(&b);
+    bigint_free(&q);
+    bigint_free(&r);
+    bigint_free(&expected);
+}
+
 int main(void)
 {
+    test_bigint_word_division();
     test_bigint_invalid_representation();
     test_bigint_array_transaction_contract();
     test_bigint_destination_contract();
