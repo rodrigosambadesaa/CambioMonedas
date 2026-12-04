@@ -978,8 +978,53 @@ static void test_bigint_word_division(void)
     bigint_free(&expected);
 }
 
+static void test_bigint_general_division_buffers(void)
+{
+    BigInt divisor = {0}, expected = {0}, dividend = {0};
+    BigInt rest = {0}, one = {0}, q = {0}, r = {0};
+    char divisor_text[129], quotient_text[301];
+    memset(divisor_text, '9', 128);
+    divisor_text[128] = '\0';
+    for (size_t i = 0; i < 300; ++i)
+        quotient_text[i] = (char)('0' + (i % 9) + 1);
+    quotient_text[300] = '\0';
+
+    check_int(bigint_init(&divisor, divisor_text) &&
+              bigint_init(&expected, quotient_text) && bigint_init(&one, "1"),
+              "general division operand setup");
+    check_int(bigint_subtract(&divisor, &one, &rest), "maximum remainder");
+    check_int(bigint_multiply(&divisor, &expected, &dividend) &&
+              bigint_add(&dividend, &rest, &dividend), "construct general dividend");
+    check_int(bigint_divmod(&dividend, &divisor, &q, &r), "general division buffers");
+    check_int(q.digits && r.digits && strcmp(q.digits, expected.digits) == 0 &&
+              strcmp(r.digits, rest.digits) == 0, "general exact quotient and remainder");
+
+    check_int(bigint_divmod(&rest, &divisor, &q, &r), "dividend below divisor");
+    check_int(bigint_is_zero(&q) && r.digits && strcmp(r.digits, rest.digits) == 0,
+              "below divisor result");
+    check_int(bigint_divmod(&divisor, &divisor, &q, &r), "equal general operands");
+    check_int(q.digits && strcmp(q.digits, "1") == 0 && bigint_is_zero(&r),
+              "equal operands result");
+
+    /* Swapped output aliases must not overwrite an unread operand. */
+    check_int(bigint_divmod(&dividend, &divisor, &divisor, &dividend),
+              "general swapped aliases");
+    check_int(divisor.digits && dividend.digits &&
+              strcmp(divisor.digits, expected.digits) == 0 &&
+              strcmp(dividend.digits, rest.digits) == 0, "swapped aliases exact");
+
+    bigint_free(&divisor);
+    bigint_free(&expected);
+    bigint_free(&dividend);
+    bigint_free(&rest);
+    bigint_free(&one);
+    bigint_free(&q);
+    bigint_free(&r);
+}
+
 int main(void)
 {
+    test_bigint_general_division_buffers();
     test_bigint_word_division();
     test_bigint_invalid_representation();
     test_bigint_array_transaction_contract();
