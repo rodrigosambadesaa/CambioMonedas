@@ -50,6 +50,10 @@ jobs:
           gcc -std=c2x -O1 -g -Wall -Wextra -Wpedantic -I. tests/bigint_oracle_cli.c bigint.c vector_dinamico.c -o bigint_oracle
       - name: Validate huge and random BigInt operations (Python oracle)
         run: python tests/test_bigint_property.py ./bigint_oracle
+      - name: Assert allocation counts and inject OOM at each allocation
+        run: |
+          gcc -std=c2x -O2 -g -Wall -Wextra -Werror -I. tests/test_bigint_allocations.c bigint.c vector_dinamico.c -Wl,--wrap=malloc,--wrap=calloc -o bigint_allocations
+          ./bigint_allocations
       - name: Leak-check BigInt arithmetic and rejection paths (Valgrind)
         run: python tests/test_bigint_property.py ./bigint_oracle --valgrind
       - name: Leak-check 27 CLI/GUI paths independently (Valgrind)
