@@ -31,3 +31,11 @@ jobs:
       - name: Test C lock, atomic replace, 24 concurrent writers (Windows)
         if: runner.os == 'Windows'
         run: python tests/test_c_stock_transactions.py .\stock_writer.exe
+      - name: Check public vector and invalid-currency transaction contract (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          gcc -std=c2x -Wall -Wextra -Wpedantic -O2 -I. tests/test_currency_vectors.c moneda_gestion.c bigint.c vector_dinamico.c -o currency_vectors
+          binary="$PWD/currency_vectors"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          (cd "$work" && "$binary")
