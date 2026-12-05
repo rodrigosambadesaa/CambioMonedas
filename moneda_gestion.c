@@ -284,7 +284,7 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
 
     if (!cargar_denominaciones_moneda(nombreMoneda, &denominaciones))
         return 0;
-    int expected = denominaciones.len == stock->len;
+    int expected = validar_vectores_moneda(&denominaciones, stock);
     bigint_array_free(&denominaciones);
     if (!expected)
         return 0;
@@ -723,19 +723,36 @@ cleanup:
 /* Validate the exact arrays already loaded by the caller. This avoids
  * validating a different stock version from the one used by an exporter.
  */
-int validar_vectores_moneda(const BigIntArray *denom, const BigIntArray *stock)
+/* Validate the caller's actual arrays without rereading the ledger.
+ * BigInt's public representation must be canonical, including stock zero.
+ */
+static int validar_bigint_canonico(const BigInt *valor)
 {
-    if (!denom || !stock || !denom->items || !stock->items || denom->len == 0 ||
-        denom->len != stock->len)
-        return 0;
+    return valor && es_texto_bigint_valido(valor->digits) &&
+           (valor->digits[0] != '0' || valor->digits[1] == '\0');
+}
 
+static int validar_denominaciones(const BigIntArray *denom)
+{
+    if (!denom || !denom->items || denom->len == 0)
+        return 0;
     for (size_t i = 0; i < denom->len; ++i)
     {
-        if (!denom->items[i].digits || !stock->items[i].digits || bigint_is_zero(&denom->items[i]))
+        if (!validar_bigint_canonico(&denom->items[i]) || bigint_is_zero(&denom->items[i]))
             return 0;
         if (i != 0 && bigint_compare(&denom->items[i - 1], &denom->items[i]) <= 0)
             return 0;
     }
+    return 1;
+}
+
+int validar_vectores_moneda(const BigIntArray *denom, const BigIntArray *stock)
+{
+    if (!validar_denominaciones(denom) || !stock || !stock->items || denom->len != stock->len)
+        return 0;
+    for (size_t i = 0; i < stock->len; ++i)
+        if (!validar_bigint_canonico(&stock->items[i]))
+            return 0;
     return 1;
 }
 
