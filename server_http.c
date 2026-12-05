@@ -13,7 +13,6 @@
 
 #ifdef _WIN32
 
-/* funcion run_http_server: contiene la logica principal de esta operacion. */
 int run_http_server(const char *port)
 {
     fprintf(stderr, "HTTP server no disponible en esta compilacion (Windows).\n");
@@ -35,16 +34,13 @@ int run_http_server(const char *port)
 #include <stdint.h>
 #include "http_request_parser.h"
 
-/* funcion write_all: contiene la logica principal de esta operacion. */
 static int write_all(int fd, const void *buf, size_t len)
 {
     const char *p = buf;
     size_t left = len;
-    /* while: repite el bloque mientras se cumpla left > 0. */
     while (left > 0)
     {
         ssize_t n = write(fd, p, left);
-        /* if: comprueba n <= 0 antes de ejecutar esta rama. */
         if (n <= 0)
             return -1;
         p += n;
@@ -112,7 +108,6 @@ static void finish_rejected_request(int fd)
     }
 }
 
-/* funcion read_until_header_end: contiene la logica principal de esta operacion. */
 /*
  * One slow or stalled client must not monopolize the sequential HTTP server.
  * Use a wall-clock deadline, not only SO_RCVTIMEO (a trickling client could
@@ -197,7 +192,6 @@ static int read_until_header_end(int fd, char *buf, size_t buflen, size_t *out_l
  * Transfer-Encoding, and malformed decimal values to prevent ambiguity.
  * Returns 0: absent, 1: present, 2: too large, -1: invalid.
  */
-/* funcion run_http_server: contiene la logica principal de esta operacion. */
 int run_http_server(const char *port)
 {
     long parsed = 8080;
@@ -217,7 +211,6 @@ int run_http_server(const char *port)
     struct sockaddr_in addr;
 
     listen_fd = socket(AF_INET, SOCK_STREAM, 0);
-    /* if: comprueba listen_fd < 0 antes de ejecutar esta rama. */
     if (listen_fd < 0)
     {
         perror("socket");
@@ -235,7 +228,6 @@ int run_http_server(const char *port)
         htonl(bind_all && strcmp(bind_all, "1") == 0 ? INADDR_ANY : INADDR_LOOPBACK);
     addr.sin_port = htons((uint16_t)portnum);
 
-    /* if: comprueba bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 antes de ejecutar esta rama. */
     if (bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0)
     {
         perror("bind");
@@ -243,7 +235,6 @@ int run_http_server(const char *port)
         return 1;
     }
 
-    /* if: comprueba listen(listen_fd, 8) < 0 antes de ejecutar esta rama. */
     if (listen(listen_fd, 8) < 0)
     {
         perror("listen");
@@ -269,13 +260,11 @@ int run_http_server(const char *port)
         }
     }
 
-    /* for: itera segun ;; para recorrer el bloque. */
     for (;;)
     {
         if (max_requests && served >= max_requests)
             break;
         int client = accept(listen_fd, NULL, NULL);
-        /* if: comprueba client < 0 antes de ejecutar esta rama. */
         if (client < 0)
         {
             perror("accept");
@@ -291,7 +280,6 @@ int run_http_server(const char *port)
         /* Leer headers */
         char header_buf[8192];
         size_t hdr_len = 0;
-        /* if: comprueba read_until_header_end(client, header_buf, sizeof(header_buf), &hdr_le... antes de ejecutar esta rama. */
         if (read_until_header_end(client, header_buf, sizeof(header_buf), &hdr_len) < 0)
         {
             close(client);
@@ -324,7 +312,6 @@ int run_http_server(const char *port)
         /* Puntero al comienzo del cuerpo (si ya vino parte en el buffer) */
         char *body_start = strstr(header_buf, "\r\n\r\n");
         size_t body_in_buf = 0;
-        /* if: comprueba body_start antes de ejecutar esta rama. */
         if (body_start)
         {
             body_start += 4;
@@ -333,11 +320,9 @@ int run_http_server(const char *port)
 
         /* Leer cuerpo completo */
         char *body = NULL;
-        /* if: comprueba content_length > 0 antes de ejecutar esta rama. */
         if (content_length > 0)
         {
             body = malloc(content_length + 1);
-            /* if: comprueba !body antes de ejecutar esta rama. */
             if (!body)
             {
                 close(client);
@@ -359,20 +344,17 @@ int run_http_server(const char *port)
         }
 
         /* Rutas implementadas */
-        /* if: comprueba strcmp(method, "GET") == 0 && strcmp(path, "/health") == 0 antes de ejecutar esta rama. */
         if (strcmp(method, "GET") == 0 && strcmp(path, "/health") == 0)
         {
             const char *resp =
                 "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nOK";
             write_socket_all(client, resp, strlen(resp));
             close(client);
-            /* if: comprueba body antes de ejecutar esta rama. */
             if (body)
                 free(body);
             continue;
         }
 
-        /* if: comprueba strcmp(method, "GET") == 0 && strcmp(path, "/export_stock_json") == 0 antes de ejecutar esta rama. */
         if (strcmp(method, "GET") == 0 && strcmp(path, "/export_stock_json") == 0)
         {
             /* A unique, mode-0600 temporary path avoids collisions and
@@ -396,21 +378,18 @@ int run_http_server(const char *port)
                     "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
-                /* if: comprueba body antes de ejecutar esta rama. */
                 if (body)
                     free(body);
                 continue;
             }
             FILE *f = fopen(tmpout, "rb");
             remove(tmpout); /* already open: unlink even on later read failures */
-            /* if: comprueba !f antes de ejecutar esta rama. */
             if (!f)
             {
                 const char *resp =
                     "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
-                /* if: comprueba body antes de ejecutar esta rama. */
                 if (body)
                     free(body);
                 continue;
@@ -444,13 +423,11 @@ int run_http_server(const char *port)
             write_socket_all(client, buf, (size_t)flen);
             free(buf);
             close(client);
-            /* if: comprueba body antes de ejecutar esta rama. */
             if (body)
                 free(body);
             continue;
         }
 
-        /* if: comprueba strcmp(method, "POST") == 0 && strcmp(path, "/batch") == 0 antes de ejecutar esta rama. */
         if (strcmp(method, "POST") == 0 && strcmp(path, "/batch") == 0)
         {
             /* Guardar body en archivo temporal, ejecutar batch_process_file y devolver CSV resultante */
@@ -458,10 +435,8 @@ int run_http_server(const char *port)
             char out_template[] = "/tmp/progvoraz_out_XXXXXX";
             int in_fd = mkstemp(in_template);
             int out_fd = mkstemp(out_template);
-            /* if: comprueba in_fd < 0 || out_fd < 0 antes de ejecutar esta rama. */
             if (in_fd < 0 || out_fd < 0)
             {
-                /* if: comprueba in_fd >= 0 antes de ejecutar esta rama. */
                 if (in_fd >= 0)
                 {
                     close(in_fd);
@@ -476,13 +451,11 @@ int run_http_server(const char *port)
                     "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
-                /* if: comprueba body antes de ejecutar esta rama. */
                 if (body)
                     free(body);
                 continue;
             }
 
-            /* if: comprueba content_length > 0 && body antes de ejecutar esta rama. */
             int write_ok =
                 content_length == 0 || (body && write_all(in_fd, body, content_length) == 0);
             close(in_fd);
@@ -499,7 +472,6 @@ int run_http_server(const char *port)
                 continue;
             }
 
-            /* if: comprueba !batch_process_file(in_template, out_template, NULL) antes de ejecutar esta rama. */
             if (!batch_process_file(in_template, out_template, NULL))
             {
                 const char *resp =
@@ -508,14 +480,12 @@ int run_http_server(const char *port)
                 remove(in_template);
                 remove(out_template);
                 close(client);
-                /* if: comprueba body antes de ejecutar esta rama. */
                 if (body)
                     free(body);
                 continue;
             }
 
             FILE *fout = fopen(out_template, "rb");
-            /* if: comprueba !fout antes de ejecutar esta rama. */
             if (!fout)
             {
                 const char *resp =
@@ -524,7 +494,6 @@ int run_http_server(const char *port)
                 remove(in_template);
                 remove(out_template);
                 close(client);
-                /* if: comprueba body antes de ejecutar esta rama. */
                 if (body)
                     free(body);
                 continue;
@@ -562,7 +531,6 @@ int run_http_server(const char *port)
             remove(in_template);
             remove(out_template);
             close(client);
-            /* if: comprueba body antes de ejecutar esta rama. */
             if (body)
                 free(body);
             continue;
@@ -573,7 +541,6 @@ int run_http_server(const char *port)
             const char *resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
             write_socket_all(client, resp, strlen(resp));
             close(client);
-            /* if: comprueba body antes de ejecutar esta rama. */
             if (body)
                 free(body);
             continue;

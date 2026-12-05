@@ -7,10 +7,8 @@
 static FILE *g_log = NULL;
 static int g_log_failed = 0;
 
-/* funcion logger_init: contiene la logica principal de esta operacion. */
 int logger_init(const char *path)
 {
-    /* if: comprueba path == NULL antes de ejecutar esta rama. */
     if (path == NULL)
         return 0;
     if (g_log != NULL)
@@ -23,7 +21,6 @@ int logger_init(const char *path)
     return g_log != NULL;
 }
 
-/* funcion logger_close: contiene la logica principal de esta operacion. */
 int logger_close_checked(void)
 {
     int ok = !g_log_failed;
@@ -42,7 +39,6 @@ void logger_close(void)
     (void)logger_close_checked();
 }
 
-/* funcion logger_vlog: contiene la logica principal de esta operacion. */
 /* Format once into an owned buffer before writing. Keep the explicit byte
  * count: a formatted NUL is untrusted data too, not the end of the record.
  * The public void interface remains compatible with existing CLI callers.
@@ -103,7 +99,6 @@ static void logger_vlog(const char *prefix, const char *fmt, va_list ap)
     }
 }
 
-/* funcion logger_info: contiene la logica principal de esta operacion. */
 void logger_info(const char *fmt, ...)
 {
     va_list ap;
@@ -112,7 +107,6 @@ void logger_info(const char *fmt, ...)
     va_end(ap);
 }
 
-/* funcion logger_error: contiene la logica principal de esta operacion. */
 void logger_error(const char *fmt, ...)
 {
     va_list ap;

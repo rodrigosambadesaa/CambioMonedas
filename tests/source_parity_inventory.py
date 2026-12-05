@@ -42,6 +42,9 @@ MODULES = [
     ("logger.h", ("logger.h",), ("ProgVorazCs.Core/DiagnosticLogger.cs", "ProgVorazCs.Core/BatchCli.cs")),
     ("progvoraz_locale.c", ("progvoraz_locale.cpp",), ("ProgVorazCs.Core/ProgVorazLocale.cs", "ProgVorazCs.Core/TextKey.cs")),
     ("progvoraz_locale.h", ("progvoraz_locale.h",), ("ProgVorazCs.Core/ProgVorazLocale.cs", "ProgVorazCs.Core/TextKey.cs")),
+    ("tests/test_algorithm_boundary_oracle.c", ("tests/test_algorithm_boundary_oracle.cpp",),
+     ("ProgVorazCs.Tests/AlgorithmBoundaryOracle.cs",)),
+    ("tests/test_logger.c", ("tests/test_logger.cpp",), ("ProgVorazCs.Tests/DiagnosticLoggerTests.cs",)),
 ]
 
 
