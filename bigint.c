@@ -202,6 +202,19 @@ int bigint_is_zero(const BigInt *n)
 
 /* bigint_add: Funcion de precision arbitraria para operar con numeros grandes. */
 /* funcion bigint_add: contiene la logica principal de esta operacion. */
+/* Strip redundant leading zeros without allocating. The supplied length
+ * includes digits only; the terminator is copied as part of the move.
+ */
+static size_t normalizar_en_buffer(char *digits, size_t length)
+{
+    size_t first = 0;
+    while (first + 1 < length && digits[first] == '0')
+        ++first;
+    if (first)
+        memmove(digits, digits + first, length - first + 1);
+    return length - first;
+}
+
 int bigint_add(const BigInt *a, const BigInt *b, BigInt *out)
 {
     size_t la;
@@ -239,17 +252,12 @@ int bigint_add(const BigInt *a, const BigInt *b, BigInt *out)
 
     tmp[0] = (char)('0' + carry);
 
-    {
-        BigInt res = {0};
-        char *norm = carry ? duplicar(tmp) : duplicar(tmp + 1);
-        free(tmp);
-        /* if: comprueba norm == NULL antes de ejecutar esta rama. */
-        if (norm == NULL)
-            return 0;
-        res.digits = norm;
-        bigint_free(out);
-        *out = res;
-    }
+    /* The completed buffer belongs to out, even if out aliases an operand.
+       Without carry, remove the one redundant leading zero including NUL. */
+    if (!carry)
+        memmove(tmp, tmp + 1, maxlen + 1);
+    bigint_free(out);
+    out->digits = tmp;
 
     return 1;
 }
@@ -302,17 +310,19 @@ int bigint_subtract(const BigInt *a, const BigInt *b, BigInt *out)
         tmp[la - 1 - k] = (char)('0' + d);
     }
 
+    size_t length = normalizar_en_buffer(tmp, la);
+    /* Avoid retaining a disproportionately large allocation after cancellation.
+       A failed compact allocation preserves the previous destination. */
+    if (length < la / 2)
     {
-        BigInt res = {0};
-        char *norm = normalizar(tmp);
+        char *compact = duplicar(tmp);
         free(tmp);
-        /* if: comprueba norm == NULL antes de ejecutar esta rama. */
-        if (norm == NULL)
+        if (!compact)
             return 0;
-        res.digits = norm;
-        bigint_free(out);
-        *out = res;
+        tmp = compact;
     }
+    bigint_free(out);
+    out->digits = tmp;
 
     return 1;
 }
@@ -323,7 +333,6 @@ int bigint_multiply(const BigInt *a, const BigInt *b, BigInt *out)
 {
     size_t la;
     size_t lb;
-    int *acc;
     size_t n;
     char *tmp;
 
@@ -347,25 +356,18 @@ int bigint_multiply(const BigInt *a, const BigInt *b, BigInt *out)
     la = strlen(a->digits);
     lb = strlen(b->digits);
 
-    /* A product of la and lb decimal digits needs at most la + lb digits.
-       Check both the terminator and the accumulator allocation before doing
-       any addition or multiplication in size_t. On failure, out stays intact. */
+    /* The final ASCII result is also the accumulator: one allocation.
+       Each stored digit is in [0,9]; product + carry + digit is at most 99.
+       Check the length and terminator before allocating. */
     if (la > SIZE_MAX - lb || la + lb == SIZE_MAX)
         return 0;
     n = la + lb;
-    if (n > SIZE_MAX / sizeof(*acc))
+    tmp = (char *)malloc(n + 1);
+    if (!tmp)
         return 0;
+    memset(tmp, '0', n);
+    tmp[n] = '\0';
 
-    acc = (int *)calloc(n, sizeof(*acc));
-    if (acc == NULL)
-        return 0;
-
-    /* Schoolbook multiplication with immediate carry propagation.
-       Each accumulator cell is always in [0,9]. Each inner iteration
-       sums a digit product (<=81), a stored digit (<=9) and carry (<=9).
-       Thus the maximum intermediate value is 99 regardless of input length.
-       The earlier delayed-carry algorithm could overflow int for huge inputs.
-       Iterate least significant digits first, preserving the decimal layout. */
     for (size_t i = la; i > 0; --i)
     {
         int da = a->digits[i - 1] - '0';
@@ -374,44 +376,19 @@ int bigint_multiply(const BigInt *a, const BigInt *b, BigInt *out)
         {
             size_t index = i + k - 1;
             int db = b->digits[k - 1] - '0';
-            int current = acc[index] + da * db + carry;
-            acc[index] = current % 10;
+            int current = (tmp[index] - '0') + da * db + carry;
+            tmp[index] = (char)('0' + current % 10);
             carry = current / 10;
         }
 
         /* Earlier rows never write to i-1, so this cell is still zero.
            The next row consumes it during its own inner loop. */
-        acc[i - 1] = carry;
+        tmp[i - 1] = (char)('0' + carry);
     }
 
-    tmp = (char *)malloc(n + 1);
-
-    /* if: comprueba tmp == NULL antes de ejecutar esta rama. */
-    if (tmp == NULL)
-    {
-        free(acc);
-        return 0;
-    }
-
-    /* for: itera segun size_t k = 0; k < n; k++ para recorrer el bloque. */
-    for (size_t k = 0; k < n; k++)
-        tmp[k] = (char)('0' + acc[k]);
-    tmp[n] = '\0';
-
-    free(acc);
-
-    {
-        BigInt res = {0};
-        char *norm = normalizar(tmp);
-        free(tmp);
-        /* if: comprueba norm == NULL antes de ejecutar esta rama. */
-        if (norm == NULL)
-            return 0;
-        res.digits = norm;
-        bigint_free(out);
-        *out = res;
-    }
-
+    normalizar_en_buffer(tmp, n);
+    bigint_free(out);
+    out->digits = tmp;
     return 1;
 }
 
@@ -499,19 +476,6 @@ static int comparar_digitos(const char *left, size_t left_len, const char *right
     if (left_len != right_len)
         return left_len < right_len ? -1 : 1;
     return memcmp(left, right, left_len);
-}
-
-/* Strip redundant leading zeros without allocating. The supplied length
- * includes digits only; the terminator is copied as part of the move.
- */
-static size_t normalizar_en_buffer(char *digits, size_t length)
-{
-    size_t first = 0;
-    while (first + 1 < length && digits[first] == '0')
-        ++first;
-    if (first)
-        memmove(digits, digits + first, length - first + 1);
-    return length - first;
 }
 
 /* Subtract divisor from the mutable remainder in place. The caller has
