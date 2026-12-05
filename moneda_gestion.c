@@ -51,19 +51,23 @@ static int acquire_stock_write_lock(StockWriteLock *lock)
     lock->handle = INVALID_HANDLE_VALUE;
     for (int attempt = 0; attempt < 200; ++attempt)
     {
-        lock->handle = CreateFileA("stock.txt.lock", GENERIC_READ | GENERIC_WRITE, 0,
-                                   NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (lock->handle != INVALID_HANDLE_VALUE) return 1;
+        lock->handle = CreateFileA("stock.txt.lock", GENERIC_READ | GENERIC_WRITE, 0, NULL,
+                                   OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (lock->handle != INVALID_HANDLE_VALUE)
+            return 1;
         Sleep(10);
     }
 #else
     lock->fd = open("stock.txt.lock", O_CREAT | O_RDWR, 0600);
-    if (lock->fd < 0) return 0;
+    if (lock->fd < 0)
+        return 0;
     for (int attempt = 0; attempt < 200; ++attempt)
     {
-        if (flock(lock->fd, LOCK_EX | LOCK_NB) == 0) return 1;
-        if (errno != EWOULDBLOCK && errno != EAGAIN) break;
-        struct timespec pause_time = { 0, 10000000L };
+        if (flock(lock->fd, LOCK_EX | LOCK_NB) == 0)
+            return 1;
+        if (errno != EWOULDBLOCK && errno != EAGAIN)
+            break;
+        struct timespec pause_time = {0, 10000000L};
         nanosleep(&pause_time, NULL);
     }
     close(lock->fd);
@@ -89,7 +93,6 @@ static void release_stock_write_lock(StockWriteLock *lock)
     }
 #endif
 }
-
 
 /* es_texto_bigint_valido: Funcion auxiliar que verifica si un string es un numero grande valido. */
 /* funcion es_texto_bigint_valido: contiene la logica principal de esta operacion. */
@@ -146,7 +149,8 @@ static void recortar_fin_linea(char *texto)
 
 /* cargar_datos_moneda: Nucleo lector para monedas y stock. */
 /* funcion cargar_datos_moneda: contiene la logica principal de esta operacion. */
-static int cargar_datos_moneda(const char *archivo, const char *nombreMoneda, int convertirMenosUnoACero, BigIntArray *resultado)
+static int cargar_datos_moneda(const char *archivo, const char *nombreMoneda,
+                               int convertirMenosUnoACero, BigIntArray *resultado)
 {
     FILE *fp;
     char token[MAX_TOKEN];
@@ -274,8 +278,8 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
     int actualizado = 0;
 
     /* if: comprueba nombreMoneda == NULL || *nombreMoneda == '\0' || antes de ejecutar esta rama. */
-    if (nombreMoneda == NULL || *nombreMoneda == '\0' ||
-        stock == NULL || stock->items == NULL || stock->len == 0)
+    if (nombreMoneda == NULL || *nombreMoneda == '\0' || stock == NULL || stock->items == NULL ||
+        stock->len == 0)
         return 0;
 
     if (!cargar_denominaciones_moneda(nombreMoneda, &denominaciones))
@@ -328,7 +332,8 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
         totalLineas++;
     }
 
-    if (ferror(archivoLectura)) ok = 0;
+    if (ferror(archivoLectura))
+        ok = 0;
 
     /* Fase de modificación: busca y altera las lineas del stock de la moneda si no hubo errores previos. */
     /* if: comprueba ok antes de ejecutar esta rama. */
@@ -426,7 +431,8 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
     if (stage_fd >= 0)
     {
         archivoTemporal = fdopen(stage_fd, "w");
-        if (!archivoTemporal) close(stage_fd);
+        if (!archivoTemporal)
+            close(stage_fd);
     }
 #endif
     if (!archivoTemporal)
@@ -472,13 +478,16 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
             }
             DWORD error = GetLastError();
             if (error != ERROR_SHARING_VIOLATION && error != ERROR_ACCESS_DENIED &&
-                error != ERROR_LOCK_VIOLATION) break;
+                error != ERROR_LOCK_VIOLATION)
+                break;
             Sleep(10);
         }
-        if (!swapped) ok = 0;
+        if (!swapped)
+            ok = 0;
 #else
         /* POSIX rename atomically replaces the stock under the sidecar lock. */
-        if (rename(rutaTemporal, rutaStock) != 0) ok = 0;
+        if (rename(rutaTemporal, rutaStock) != 0)
+            ok = 0;
 #endif
     }
 
@@ -500,7 +509,6 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
     return (ok && actualizado) ? 1 : 0;
 }
 
-
 /* Whole-vector replacement remains available to callers that intentionally
  * replace a snapshot. All read-modify-write operations must use the
  * transactional APIs below so they do not overwrite another writer's change.
@@ -515,17 +523,16 @@ int actualizar_stock_moneda(const char *nombreMoneda, const BigIntArray *stock)
     return ok;
 }
 
-int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice,
-                                       const BigInt *delta, int esSuma,
-                                       BigIntArray *stock_actualizado)
+int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice, const BigInt *delta,
+                                       int esSuma, BigIntArray *stock_actualizado)
 {
     StockWriteLock lock;
     BigIntArray denom = {0}, stock = {0};
     BigInt nuevo = {0};
     int ok = 0;
 
-    if (!nombreMoneda || !*nombreMoneda || !delta ||
-        !es_texto_bigint_valido(delta->digits) || !stock_actualizado)
+    if (!nombreMoneda || !*nombreMoneda || !delta || !es_texto_bigint_valido(delta->digits) ||
+        !stock_actualizado)
         return 0;
     if (!acquire_stock_write_lock(&lock))
         return 0;
@@ -534,8 +541,8 @@ int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice,
        final atomic rename. No other cooperating writer can change this
        inventory between the arithmetic and publication. */
     if (!cargar_denominaciones_moneda(nombreMoneda, &denom) ||
-        !cargar_stock_moneda(nombreMoneda, &stock) ||
-        !validar_vectores_moneda(&denom, &stock) || indice >= stock.len)
+        !cargar_stock_moneda(nombreMoneda, &stock) || !validar_vectores_moneda(&denom, &stock) ||
+        indice >= stock.len)
         goto cleanup;
 
     if (esSuma)
@@ -568,8 +575,7 @@ cleanup:
 /* Validate count vectors and compute their exact monetary value. The
  * denominator snapshot belongs to the lock-held transaction, not the UI.
  */
-static int valor_vector(const BigIntArray *denom, const BigIntArray *counts,
-                        BigInt *total)
+static int valor_vector(const BigIntArray *denom, const BigIntArray *counts, BigInt *total)
 {
     if (!denom || !counts || !counts->items || denom->len != counts->len ||
         !bigint_init(total, "0"))
@@ -578,8 +584,8 @@ static int valor_vector(const BigIntArray *denom, const BigIntArray *counts,
     {
         BigInt partial = {0}, next = {0};
         int ok = es_texto_bigint_valido(counts->items[i].digits) &&
-            bigint_multiply(&denom->items[i], &counts->items[i], &partial) &&
-            bigint_add(total, &partial, &next);
+                 bigint_multiply(&denom->items[i], &counts->items[i], &partial) &&
+                 bigint_add(total, &partial, &next);
         bigint_free(&partial);
         if (!ok)
         {
@@ -597,8 +603,9 @@ static int valor_vector(const BigIntArray *denom, const BigIntArray *counts,
  * private until the complete updated stock has been successfully published.
  */
 static int modificar_vectores_bajo_transaccion(const char *nombreMoneda,
-        const BigIntArray *recibidas, const BigIntArray *entregadas,
-        BigIntArray *stock_actualizado)
+                                               const BigIntArray *recibidas,
+                                               const BigIntArray *entregadas,
+                                               BigIntArray *stock_actualizado)
 {
     StockWriteLock lock;
     BigIntArray denom = {0}, stock = {0};
@@ -610,21 +617,19 @@ static int modificar_vectores_bajo_transaccion(const char *nombreMoneda,
         return 0;
 
     if (!cargar_denominaciones_moneda(nombreMoneda, &denom) ||
-        !cargar_stock_moneda(nombreMoneda, &stock) ||
-        !validar_vectores_moneda(&denom, &stock) ||
+        !cargar_stock_moneda(nombreMoneda, &stock) || !validar_vectores_moneda(&denom, &stock) ||
         !valor_vector(&denom, entregadas, &outgoing))
         goto cleanup;
 
-    if (recibidas && (!valor_vector(&denom, recibidas, &incoming) ||
-                      bigint_compare(&incoming, &outgoing) != 0))
+    if (recibidas &&
+        (!valor_vector(&denom, recibidas, &incoming) || bigint_compare(&incoming, &outgoing) != 0))
         goto cleanup;
 
     for (size_t i = 0; i < stock.len; ++i)
     {
         BigInt available = {0}, remaining = {0};
-        int valid = recibidas
-            ? bigint_add(&stock.items[i], &recibidas->items[i], &available)
-            : bigint_init(&available, stock.items[i].digits);
+        int valid = recibidas ? bigint_add(&stock.items[i], &recibidas->items[i], &available)
+                              : bigint_init(&available, stock.items[i].digits);
         if (valid)
             valid = bigint_subtract(&available, &entregadas->items[i], &remaining) &&
                     bigint_array_set(&stock, i, &remaining);
@@ -651,28 +656,27 @@ cleanup:
     return ok;
 }
 
-int consumir_stock_moneda_transaccional(const char *nombreMoneda,
-        const BigIntArray *consumo, BigIntArray *stock_actualizado)
+int consumir_stock_moneda_transaccional(const char *nombreMoneda, const BigIntArray *consumo,
+                                        BigIntArray *stock_actualizado)
 {
-    return modificar_vectores_bajo_transaccion(nombreMoneda, NULL, consumo,
-                                                stock_actualizado);
+    return modificar_vectores_bajo_transaccion(nombreMoneda, NULL, consumo, stock_actualizado);
 }
 
-int intercambiar_stock_moneda_transaccional(const char *nombreMoneda,
-        const BigIntArray *recibidas, const BigIntArray *entregadas,
-        BigIntArray *stock_actualizado)
+int intercambiar_stock_moneda_transaccional(const char *nombreMoneda, const BigIntArray *recibidas,
+                                            const BigIntArray *entregadas,
+                                            BigIntArray *stock_actualizado)
 {
     if (!recibidas)
         return 0;
-    return modificar_vectores_bajo_transaccion(nombreMoneda, recibidas,
-                                                entregadas, stock_actualizado);
+    return modificar_vectores_bajo_transaccion(nombreMoneda, recibidas, entregadas,
+                                               stock_actualizado);
 }
 
 /* Batch administration: the entire vector commits or none of it does.
  * Unlike a specific exchange, additions need not preserve monetary value.
  */
-int ajustar_stock_lote_transaccional(const char *nombreMoneda,
-        const BigIntArray *deltas, int esSuma, BigIntArray *stock_actualizado)
+int ajustar_stock_lote_transaccional(const char *nombreMoneda, const BigIntArray *deltas,
+                                     int esSuma, BigIntArray *stock_actualizado)
 {
     if (!esSuma)
         return consumir_stock_moneda_transaccional(nombreMoneda, deltas, stock_actualizado);
@@ -680,13 +684,13 @@ int ajustar_stock_lote_transaccional(const char *nombreMoneda,
     StockWriteLock lock;
     BigIntArray denom = {0}, stock = {0};
     int ok = 0;
-    if (!nombreMoneda || !*nombreMoneda || !deltas || !deltas->items ||
-        !stock_actualizado || !acquire_stock_write_lock(&lock))
+    if (!nombreMoneda || !*nombreMoneda || !deltas || !deltas->items || !stock_actualizado ||
+        !acquire_stock_write_lock(&lock))
         return 0;
 
     if (!cargar_denominaciones_moneda(nombreMoneda, &denom) ||
-        !cargar_stock_moneda(nombreMoneda, &stock) ||
-        !validar_vectores_moneda(&denom, &stock) || deltas->len != stock.len)
+        !cargar_stock_moneda(nombreMoneda, &stock) || !validar_vectores_moneda(&denom, &stock) ||
+        deltas->len != stock.len)
         goto cleanup;
 
     for (size_t i = 0; i < stock.len; ++i)
@@ -721,14 +725,13 @@ cleanup:
  */
 int validar_vectores_moneda(const BigIntArray *denom, const BigIntArray *stock)
 {
-    if (!denom || !stock || !denom->items || !stock->items ||
-        denom->len == 0 || denom->len != stock->len)
+    if (!denom || !stock || !denom->items || !stock->items || denom->len == 0 ||
+        denom->len != stock->len)
         return 0;
 
     for (size_t i = 0; i < denom->len; ++i)
     {
-        if (!denom->items[i].digits || !stock->items[i].digits ||
-            bigint_is_zero(&denom->items[i]))
+        if (!denom->items[i].digits || !stock->items[i].digits || bigint_is_zero(&denom->items[i]))
             return 0;
         if (i != 0 && bigint_compare(&denom->items[i - 1], &denom->items[i]) <= 0)
             return 0;
@@ -825,46 +828,46 @@ static int copiar_archivo_binario(const char *origen, const char *destino)
 }
 
 /* Used by atomic snapshot restore; implementation follows below. */
-static int cargar_claves_monedas_archivo(const char *archivo,
-                                         char claves[][MAX_TOKEN],
-                                         size_t max_claves,
-                                         size_t *cantidad);
+static int cargar_claves_monedas_archivo(const char *archivo, char claves[][MAX_TOKEN],
+                                         size_t max_claves, size_t *cantidad);
 
 /* A report/backup destination must never replace the live ledger, the
  * currency table, history or sidecar interprocess lock. Resolve existing
  * aliases by file identity, not merely the path spelling. */
 int destino_exportacion_seguro(const char *ruta)
 {
-    static const char *protected_paths[] = {
-        "stock.txt", "monedas.txt", "historial.txt", "stock.txt.lock"
-    };
-    if (ruta == NULL || ruta[0] == '\0') return 0;
-    for (size_t i = 0; i < sizeof(protected_paths)/sizeof(protected_paths[0]); ++i)
+    static const char *protected_paths[] = {"stock.txt", "monedas.txt", "historial.txt",
+                                            "stock.txt.lock"};
+    if (ruta == NULL || ruta[0] == '\0')
+        return 0;
+    for (size_t i = 0; i < sizeof(protected_paths) / sizeof(protected_paths[0]); ++i)
     {
-        const char *known=protected_paths[i];
-        if (strcmp(ruta,known)==0) return 0;
+        const char *known = protected_paths[i];
+        if (strcmp(ruta, known) == 0)
+            return 0;
 #ifdef _WIN32
-        HANDLE a=CreateFileA(ruta,FILE_READ_ATTRIBUTES,
-            FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-            NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
-        HANDLE b=CreateFileA(known,FILE_READ_ATTRIBUTES,
-            FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-            NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
-        BY_HANDLE_FILE_INFORMATION ia,ib;
-        int same=0;
-        if(a!=INVALID_HANDLE_VALUE && b!=INVALID_HANDLE_VALUE &&
-           GetFileInformationByHandle(a,&ia) &&
-           GetFileInformationByHandle(b,&ib))
-            same=ia.dwVolumeSerialNumber==ib.dwVolumeSerialNumber &&
-                 ia.nFileIndexHigh==ib.nFileIndexHigh &&
-                 ia.nFileIndexLow==ib.nFileIndexLow;
-        if(a!=INVALID_HANDLE_VALUE) CloseHandle(a);
-        if(b!=INVALID_HANDLE_VALUE) CloseHandle(b);
-        if(same) return 0;
+        HANDLE a = CreateFileA(ruta, FILE_READ_ATTRIBUTES,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        HANDLE b = CreateFileA(known, FILE_READ_ATTRIBUTES,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        BY_HANDLE_FILE_INFORMATION ia, ib;
+        int same = 0;
+        if (a != INVALID_HANDLE_VALUE && b != INVALID_HANDLE_VALUE &&
+            GetFileInformationByHandle(a, &ia) && GetFileInformationByHandle(b, &ib))
+            same = ia.dwVolumeSerialNumber == ib.dwVolumeSerialNumber &&
+                   ia.nFileIndexHigh == ib.nFileIndexHigh && ia.nFileIndexLow == ib.nFileIndexLow;
+        if (a != INVALID_HANDLE_VALUE)
+            CloseHandle(a);
+        if (b != INVALID_HANDLE_VALUE)
+            CloseHandle(b);
+        if (same)
+            return 0;
 #else
-        struct stat a,b;
-        if(stat(ruta,&a)==0 && stat(known,&b)==0 &&
-           a.st_dev==b.st_dev && a.st_ino==b.st_ino)
+        struct stat a, b;
+        if (stat(ruta, &a) == 0 && stat(known, &b) == 0 && a.st_dev == b.st_dev &&
+            a.st_ino == b.st_ino)
             return 0;
 #endif
     }
@@ -876,41 +879,47 @@ int crear_snapshot_stock(const char *rutaSnapshot)
 {
     const char *ruta = ruta_o_default(rutaSnapshot, "stock_snapshot.txt");
     int ok = 0;
-    if (!destino_exportacion_seguro(ruta)) return 0;
+    if (!destino_exportacion_seguro(ruta))
+        return 0;
 
 #ifdef _WIN32
     char staging[MAX_PATH] = {0};
     char directory[MAX_PATH] = ".";
     const char *slash = strrchr(ruta, '/');
     const char *backslash = strrchr(ruta, '\\');
-    if (backslash && (!slash || backslash > slash)) slash = backslash;
+    if (backslash && (!slash || backslash > slash))
+        slash = backslash;
     if (slash)
     {
         size_t len = (size_t)(slash - ruta);
-        if (len == 0 || len >= sizeof(directory)) return 0;
+        if (len == 0 || len >= sizeof(directory))
+            return 0;
         memcpy(directory, ruta, len);
         directory[len] = '\0';
     }
-    if (!GetTempFileNameA(directory, "snp", 0, staging)) return 0;
+    if (!GetTempFileNameA(directory, "snp", 0, staging))
+        return 0;
     if (copiar_archivo_binario("stock.txt", staging) &&
-        MoveFileExA(staging, ruta,
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        MoveFileExA(staging, ruta, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
         ok = 1;
-    if (!ok) remove(staging);
+    if (!ok)
+        remove(staging);
 #else
     size_t len = strlen(ruta);
-    if (len > SIZE_MAX - 12) return 0;
+    if (len > SIZE_MAX - 12)
+        return 0;
     char *staging = (char *)malloc(len + 12);
-    if (staging == NULL) return 0;
+    if (staging == NULL)
+        return 0;
     snprintf(staging, len + 12, "%s.tmp.XXXXXX", ruta);
     int fd = mkstemp(staging);
     if (fd >= 0)
     {
         close(fd);
-        if (copiar_archivo_binario("stock.txt", staging) &&
-            rename(staging, ruta) == 0)
+        if (copiar_archivo_binario("stock.txt", staging) && rename(staging, ruta) == 0)
             ok = 1;
-        if (!ok) remove(staging);
+        if (!ok)
+            remove(staging);
     }
     free(staging);
 #endif
@@ -945,10 +954,8 @@ int restaurar_snapshot_stock(const char *rutaSnapshot)
 #endif
 
     if (!copiar_archivo_binario(ruta, temporal) ||
-        !cargar_claves_monedas_archivo("monedas.txt", nombres,
-                                       MAX_LINEAS_STOCK, &cantidad) ||
-        !cargar_claves_monedas_archivo(temporal, nombres_snapshot,
-                                       MAX_LINEAS_STOCK, &candidatos) ||
+        !cargar_claves_monedas_archivo("monedas.txt", nombres, MAX_LINEAS_STOCK, &cantidad) ||
+        !cargar_claves_monedas_archivo(temporal, nombres_snapshot, MAX_LINEAS_STOCK, &candidatos) ||
         cantidad == 0 || cantidad != candidatos)
         goto cleanup;
 
@@ -961,10 +968,8 @@ int restaurar_snapshot_stock(const char *rutaSnapshot)
         for (size_t j = 0; j < candidatos; ++j)
             if (strcmp(nombres[i], nombres_snapshot[j]) == 0)
                 present = 1;
-        if (!present ||
-            !cargar_denominaciones_moneda(nombres[i], &denoms) ||
-            !cargar_datos_moneda(temporal, nombres[i], 1, &stock) ||
-            denoms.len != stock.len)
+        if (!present || !cargar_denominaciones_moneda(nombres[i], &denoms) ||
+            !cargar_datos_moneda(temporal, nombres[i], 1, &stock) || denoms.len != stock.len)
         {
             bigint_array_free(&denoms);
             bigint_array_free(&stock);
@@ -977,15 +982,15 @@ int restaurar_snapshot_stock(const char *rutaSnapshot)
 #ifdef _WIN32
     for (int attempt = 0; attempt < 200; ++attempt)
     {
-        if (MoveFileExA(temporal, "stock.txt",
-                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        if (MoveFileExA(temporal, "stock.txt", MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
         {
             ok = 1;
             break;
         }
         DWORD err = GetLastError();
         if (err != ERROR_SHARING_VIOLATION && err != ERROR_ACCESS_DENIED &&
-            err != ERROR_LOCK_VIOLATION) break;
+            err != ERROR_LOCK_VIOLATION)
+            break;
         Sleep(10);
     }
 #else
@@ -1000,10 +1005,8 @@ cleanup:
 }
 
 /* funcion cargar_claves_monedas_archivo: contiene la logica principal de esta operacion. */
-static int cargar_claves_monedas_archivo(const char *archivo,
-                                         char claves[][MAX_TOKEN],
-                                         size_t max_claves,
-                                         size_t *cantidad)
+static int cargar_claves_monedas_archivo(const char *archivo, char claves[][MAX_TOKEN],
+                                         size_t max_claves, size_t *cantidad)
 {
     FILE *fp;
     char token[MAX_TOKEN];
@@ -1066,7 +1069,8 @@ static int cargar_claves_monedas_archivo(const char *archivo,
 int exportar_reporte_global(const char *rutaReporte)
 {
     const char *ruta = ruta_o_default(rutaReporte, "reporte_global.txt");
-    if (!destino_exportacion_seguro(ruta)) return 0;
+    if (!destino_exportacion_seguro(ruta))
+        return 0;
     FILE *fp = NULL;
     char monedas[128][MAX_TOKEN];
     size_t cantidad_monedas = 0;
@@ -1097,12 +1101,8 @@ int exportar_reporte_global(const char *rutaReporte)
             fprintf(fp,
                     "Reporte global de inventario\n"
                     "Generado: %04d-%02d-%02d %02d:%02d:%02d\n\n",
-                    tm_info->tm_year + 1900,
-                    tm_info->tm_mon + 1,
-                    tm_info->tm_mday,
-                    tm_info->tm_hour,
-                    tm_info->tm_min,
-                    tm_info->tm_sec);
+                    tm_info->tm_year + 1900, tm_info->tm_mon + 1, tm_info->tm_mday,
+                    tm_info->tm_hour, tm_info->tm_min, tm_info->tm_sec);
         }
         else
         {
@@ -1121,8 +1121,7 @@ int exportar_reporte_global(const char *rutaReporte)
 
         /* if: comprueba !cargar_denominaciones_moneda(monedas[i], &denom) || antes de ejecutar esta rama. */
         if (!cargar_denominaciones_moneda(monedas[i], &denom) ||
-            !cargar_stock_moneda(monedas[i], &stock) ||
-            denom.len == 0 || stock.len != denom.len)
+            !cargar_stock_moneda(monedas[i], &stock) || denom.len == 0 || stock.len != denom.len)
         {
             bigint_array_free(&denom);
             bigint_array_free(&stock);
@@ -1173,10 +1172,7 @@ int exportar_reporte_global(const char *rutaReporte)
                 "  Denominaciones: %zu\n"
                 "  Piezas en stock: %s\n"
                 "  Valor total: %s c\n\n",
-                monedas[i],
-                denom.len,
-                total_piezas.digits,
-                total_valor.digits);
+                monedas[i], denom.len, total_piezas.digits, total_valor.digits);
 
         {
             BigInt nuevo_global_piezas = {0};
@@ -1212,9 +1208,7 @@ int exportar_reporte_global(const char *rutaReporte)
             "  Monedas procesadas: %zu\n"
             "  Piezas globales: %s\n"
             "  Valor global: %s c\n",
-            cantidad_monedas,
-            total_piezas_global.digits,
-            total_valor_global.digits);
+            cantidad_monedas, total_piezas_global.digits, total_valor_global.digits);
 
     ok = 1;
 

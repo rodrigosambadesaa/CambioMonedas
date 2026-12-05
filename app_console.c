@@ -37,9 +37,9 @@ static void registrar_historial(const char *mensaje)
         /* if: comprueba tm_info antes de ejecutar esta rama. */
         if (tm_info)
         {
-            fprintf(fp, "[%04d-%02d-%02d %02d:%02d:%02d] %s\n",
-                    tm_info->tm_year + 1900, tm_info->tm_mon + 1, tm_info->tm_mday,
-                    tm_info->tm_hour, tm_info->tm_min, tm_info->tm_sec, mensaje);
+            fprintf(fp, "[%04d-%02d-%02d %02d:%02d:%02d] %s\n", tm_info->tm_year + 1900,
+                    tm_info->tm_mon + 1, tm_info->tm_mday, tm_info->tm_hour, tm_info->tm_min,
+                    tm_info->tm_sec, mensaje);
         }
         fclose(fp);
     }
@@ -47,12 +47,14 @@ static void registrar_historial(const char *mensaje)
 
 /* forward prototypes: used by public wrapper below */
 static void dibujar_linea(void);
-static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion, const BigIntArray *stock, int usarStock);
+static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion,
+                               const BigIntArray *stock, int usarStock);
 static void a_minusculas(char *texto);
 #define TR(es, en) progvoraz_tr((es), (en))
 /* Implementation moved here so wrapper can call it without forward-declaration issues. */
 /* funcion imprimir_resultado: contiene la logica principal de esta operacion. */
-static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion, const BigIntArray *stock, int usarStock)
+static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion,
+                               const BigIntArray *stock, int usarStock)
 {
     const char *json_env = getenv("PROGVORAZ_JSON");
     int json_mode = json_env && json_env[0] != '\0';
@@ -68,8 +70,8 @@ static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *so
             /* if: comprueba i > 0 antes de ejecutar esta rama. */
             if (i > 0)
                 printf(",");
-            printf("{\"denominacion\": \"%s\", \"cantidad\": \"%s\"",
-                   monedas->items[i].digits, solucion->items[i].digits);
+            printf("{\"denominacion\": \"%s\", \"cantidad\": \"%s\"", monedas->items[i].digits,
+                   solucion->items[i].digits);
             /* if: comprueba usarStock && stock antes de ejecutar esta rama. */
             if (usarStock && stock)
                 printf(", \"stock\": \"%s\"", stock->items[i].digits);
@@ -89,16 +91,19 @@ static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *so
         /* Si el modo de ejecucion estaba en 'usarStock' (Modo B o Caja)... */
         /* if: comprueba usarStock antes de ejecutar esta rama. */
         if (usarStock)
-            printf("%s %s c  -> %s %s | stock %s\n", TR("Moneda", "Coin"), monedas->items[i].digits, TR("cantidad", "amount"), solucion->items[i].digits, stock->items[i].digits);
+            printf("%s %s c  -> %s %s | stock %s\n", TR("Moneda", "Coin"), monedas->items[i].digits,
+                   TR("cantidad", "amount"), solucion->items[i].digits, stock->items[i].digits);
         else
-            printf("%s %s c  -> %s %s\n", TR("Moneda", "Coin"), monedas->items[i].digits, TR("cantidad", "amount"), solucion->items[i].digits);
+            printf("%s %s c  -> %s %s\n", TR("Moneda", "Coin"), monedas->items[i].digits,
+                   TR("cantidad", "amount"), solucion->items[i].digits);
     }
 
     dibujar_linea();
 }
 /* Public wrapper: expone la impresion de resultados a otros modulos. */
 /* funcion app_console_imprimir_resultado: contiene la logica principal de esta operacion. */
-void app_console_imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion, const BigIntArray *stock, int usarStock)
+void app_console_imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion,
+                                    const BigIntArray *stock, int usarStock)
 {
     imprimir_resultado(monedas, solucion, stock, usarStock);
 }
@@ -130,7 +135,8 @@ static void mostrar_historial_transacciones(void)
     /* if: comprueba fp == NULL antes de ejecutar esta rama. */
     if (fp == NULL)
     {
-        printf("%s\n", TR("No hay transacciones registradas.", "There are no recorded transactions."));
+        printf("%s\n",
+               TR("No hay transacciones registradas.", "There are no recorded transactions."));
         printf("----------------------------------\n\n");
         return;
     }
@@ -158,7 +164,8 @@ static void pausar_pantalla(void)
 #define MAX_MONEDAS_DISPONIBLES 512
 
 void limpiar_arreglo(BigIntArray *arr);
-static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *monedas, const BigIntArray *stock, int usarStock);
+static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *monedas,
+                                   const BigIntArray *stock, int usarStock);
 
 /* limpiar_arreglo: libera recursos asociados a un BigIntArray (wrapper sobre bigint_array_free). */
 /* funcion limpiar_arreglo: contiene la logica principal de esta operacion. */
@@ -262,9 +269,11 @@ static int leer_linea(char *buffer, size_t tam)
         {
             /* if: comprueba progvoraz_launch_gui_nonblocking() antes de ejecutar esta rama. */
             if (progvoraz_launch_gui_nonblocking())
-                printf("%s\n", TR("Interfaz GUI lanzada en segundo plano.", "GUI launched in the background."));
+                printf("%s\n", TR("Interfaz GUI lanzada en segundo plano.",
+                                  "GUI launched in the background."));
             else
-                printf("%s\n", TR("No se encontro ejecutable GUI (progvoraz_gui).", "GUI executable not found (progvoraz_gui)."));
+                printf("%s\n", TR("No se encontro ejecutable GUI (progvoraz_gui).",
+                                  "GUI executable not found (progvoraz_gui)."));
             continue;
         }
 
@@ -363,7 +372,8 @@ static void normalizar_clave(const char *origen, char *destino, size_t tamDestin
         else if (c == 0xF3 || c == 0xD3 || c == 0xA2 || c == 0xE0)
             destino[j++] = 'o';
         /* if: comprueba c == 0xFA || c == 0xDA || c == 0xFC || c == 0xDC || c == 0xA3 || c ==... antes de continuar con esta alternativa. */
-        else if (c == 0xFA || c == 0xDA || c == 0xFC || c == 0xDC || c == 0xA3 || c == 0x81 || c == 0x9A)
+        else if (c == 0xFA || c == 0xDA || c == 0xFC || c == 0xDC || c == 0xA3 || c == 0x81 ||
+                 c == 0x9A)
             destino[j++] = 'u';
         /* if: comprueba c == 0xF1 || c == 0xD1 || c == 0xA4 || c == 0xA5 antes de continuar con esta alternativa. */
         else if (c == 0xF1 || c == 0xD1 || c == 0xA4 || c == 0xA5)
@@ -446,7 +456,8 @@ static void copiar_clave(char destino[MAX_MONEDA_NOMBRE + 1], const char *origen
 
 /* cargar_claves_monedas: Extrae la lista de las monedas (ej: Euro, Dolar) del archivo txt parseando. */
 /* funcion cargar_claves_monedas: contiene la logica principal de esta operacion. */
-static int cargar_claves_monedas(const char *archivo, char claves[][MAX_MONEDA_NOMBRE + 1], size_t maxClaves, size_t *cantidad)
+static int cargar_claves_monedas(const char *archivo, char claves[][MAX_MONEDA_NOMBRE + 1],
+                                 size_t maxClaves, size_t *cantidad)
 {
     FILE *fp;
     char token[256];
@@ -590,7 +601,8 @@ static void mostrar_resumen_desde_menu_principal(void)
     int tieneStock;
 
     mostrar_monedas_disponibles('a');
-    printf("%s", TR("Nombre de la moneda para resumen (volver o salir): ", "Currency name for summary (back or exit): "));
+    printf("%s", TR("Nombre de la moneda para resumen (volver o salir): ",
+                    "Currency name for summary (back or exit): "));
 
     /* if: comprueba !leer_linea(moneda, sizeof(moneda)) antes de ejecutar esta rama. */
     if (!leer_linea(moneda, sizeof(moneda)))
@@ -613,7 +625,8 @@ static void mostrar_resumen_desde_menu_principal(void)
     /* if: comprueba strcmp(comando, "salir") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_exit(comando))
     {
-        printf("%s\n", TR("Use 'salir' en el menu principal para cerrar la aplicacion.", "Use 'exit' in the main menu to close the application."));
+        printf("%s\n", TR("Use 'salir' en el menu principal para cerrar la aplicacion.",
+                          "Use 'exit' in the main menu to close the application."));
         return;
     }
 
@@ -625,7 +638,8 @@ static void mostrar_resumen_desde_menu_principal(void)
     /* if: comprueba !cargar_denominaciones_moneda(monedaClave, &monedas) antes de ejecutar esta rama. */
     if (!cargar_denominaciones_moneda(monedaClave, &monedas))
     {
-        printf("%s\n", TR("Currency not found in monedas.txt.", "Currency not found in monedas.txt."));
+        printf("%s\n",
+               TR("Currency not found in monedas.txt.", "Currency not found in monedas.txt."));
         return;
     }
 
@@ -635,7 +649,8 @@ static void mostrar_resumen_desde_menu_principal(void)
     /* if: comprueba !tieneStock antes de ejecutar esta rama. */
     if (!tieneStock)
     {
-        printf("%s\n", TR("Resumen mostrado sin stock (no disponible o inconsistente).", "Summary shown without stock (unavailable or inconsistent)."));
+        printf("%s\n", TR("Resumen mostrado sin stock (no disponible o inconsistente).",
+                          "Summary shown without stock (unavailable or inconsistent)."));
         registrar_historialf("Resumen consultado | Moneda=%s | Modo=Ilimitado", monedaClave);
     }
 
@@ -656,12 +671,14 @@ static void gestionar_operacion_global(const char *accion)
         /* if: comprueba crear_snapshot_stock("stock_snapshot.txt") antes de ejecutar esta rama. */
         if (crear_snapshot_stock("stock_snapshot.txt"))
         {
-            printf("%s\n", TR("Snapshot de stock creado en stock_snapshot.txt", "Stock snapshot created in stock_snapshot.txt"));
+            printf("%s\n", TR("Snapshot de stock creado en stock_snapshot.txt",
+                              "Stock snapshot created in stock_snapshot.txt"));
             registrar_historial("Snapshot de stock creado");
         }
         else
         {
-            printf("%s\n", TR("No se pudo crear snapshot de stock.", "Could not create stock snapshot."));
+            printf("%s\n",
+                   TR("No se pudo crear snapshot de stock.", "Could not create stock snapshot."));
         }
         return;
     }
@@ -672,12 +689,14 @@ static void gestionar_operacion_global(const char *accion)
         /* if: comprueba restaurar_snapshot_stock("stock_snapshot.txt") antes de ejecutar esta rama. */
         if (restaurar_snapshot_stock("stock_snapshot.txt"))
         {
-            printf("%s\n", TR("Stock restaurado desde stock_snapshot.txt", "Stock restored from stock_snapshot.txt"));
+            printf("%s\n", TR("Stock restaurado desde stock_snapshot.txt",
+                              "Stock restored from stock_snapshot.txt"));
             registrar_historial("Stock restaurado desde snapshot");
         }
         else
         {
-            printf("%s\n", TR("No se pudo restaurar stock (verifique stock_snapshot.txt).", "Could not restore stock (check stock_snapshot.txt)."));
+            printf("%s\n", TR("No se pudo restaurar stock (verifique stock_snapshot.txt).",
+                              "Could not restore stock (check stock_snapshot.txt)."));
         }
         return;
     }
@@ -688,12 +707,14 @@ static void gestionar_operacion_global(const char *accion)
         /* if: comprueba exportar_reporte_global("reporte_global.txt") antes de ejecutar esta rama. */
         if (exportar_reporte_global("reporte_global.txt"))
         {
-            printf("%s\n", TR("Reporte global generado en reporte_global.txt", "Global report generated in reporte_global.txt"));
+            printf("%s\n", TR("Reporte global generado en reporte_global.txt",
+                              "Global report generated in reporte_global.txt"));
             registrar_historial("Reporte global exportado");
         }
         else
         {
-            printf("%s\n", TR("No se pudo generar reporte global.", "Could not generate the global report."));
+            printf("%s\n", TR("No se pudo generar reporte global.",
+                              "Could not generate the global report."));
         }
         return;
     }
@@ -704,12 +725,14 @@ static void gestionar_operacion_global(const char *accion)
         /* if: comprueba export_stock_json("stock_out.json") antes de ejecutar esta rama. */
         if (export_stock_json("stock_out.json"))
         {
-            printf("%s\n", TR("Stock exportado en JSON a stock_out.json", "Stock exported to JSON at stock_out.json"));
+            printf("%s\n", TR("Stock exportado en JSON a stock_out.json",
+                              "Stock exported to JSON at stock_out.json"));
             registrar_historial("Stock exportado a JSON");
         }
         else
         {
-            printf("%s\n", TR("No se pudo exportar el stock a JSON.", "Could not export stock to JSON."));
+            printf("%s\n",
+                   TR("No se pudo exportar el stock a JSON.", "Could not export stock to JSON."));
         }
     }
 }
@@ -735,19 +758,31 @@ static int pedir_opcion(void)
     char comando[16];
 
     dibujar_titulo();
-    printf("| %s |\n", TR("Elija modo de trabajo:                            ", "Choose a working mode:                           "));
-    printf("|   a) %s |\n", TR("Monedas infinitas                            ", "Unlimited coins                              "));
-    printf("|   b) %s |\n", TR("Monedas limitadas (usa stock)                ", "Limited coins (uses stock)                   "));
-    printf("|   c) %s |\n", TR("Administrador de stock                       ", "Stock administrator                          "));
-    printf("|   h) %s |\n", TR("Historial de transacciones                   ", "Transaction history                          "));
-    printf("|   r) %s |\n", TR("Resumen de moneda                            ", "Currency summary                             "));
-    printf("|   s) %s |\n", TR("Snapshot stock                               ", "Stock snapshot                               "));
-    printf("|   u) %s |\n", TR("Restaurar snapshot                           ", "Restore snapshot                             "));
-    printf("|   g) %s |\n", TR("Generar reporte global                       ", "Generate global report                       "));
-    printf("|   j) %s |\n", TR("Exportar stock JSON                          ", "Export stock JSON                            "));
-    printf("|   x) %s |\n", TR("Conversion entre monedas                     ", "Currency conversion                          "));
+    printf("| %s |\n", TR("Elija modo de trabajo:                            ",
+                          "Choose a working mode:                           "));
+    printf("|   a) %s |\n", TR("Monedas infinitas                            ",
+                               "Unlimited coins                              "));
+    printf("|   b) %s |\n", TR("Monedas limitadas (usa stock)                ",
+                               "Limited coins (uses stock)                   "));
+    printf("|   c) %s |\n", TR("Administrador de stock                       ",
+                               "Stock administrator                          "));
+    printf("|   h) %s |\n", TR("Historial de transacciones                   ",
+                               "Transaction history                          "));
+    printf("|   r) %s |\n", TR("Resumen de moneda                            ",
+                               "Currency summary                             "));
+    printf("|   s) %s |\n", TR("Snapshot stock                               ",
+                               "Stock snapshot                               "));
+    printf("|   u) %s |\n", TR("Restaurar snapshot                           ",
+                               "Restore snapshot                             "));
+    printf("|   g) %s |\n", TR("Generar reporte global                       ",
+                               "Generate global report                       "));
+    printf("|   j) %s |\n", TR("Exportar stock JSON                          ",
+                               "Export stock JSON                            "));
+    printf("|   x) %s |\n", TR("Conversion entre monedas                     ",
+                               "Currency conversion                          "));
     dibujar_linea();
-    printf("%s", TR("Opcion (a/b/c/h/r/s/u/g/j/x, gui o salir): ", "Option (a/b/c/h/r/s/u/g/j/x, gui or exit): "));
+    printf("%s", TR("Opcion (a/b/c/h/r/s/u/g/j/x, gui o salir): ",
+                    "Option (a/b/c/h/r/s/u/g/j/x, gui or exit): "));
 
     /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     if (!leer_linea(buffer, sizeof(buffer)))
@@ -805,7 +840,7 @@ static int pedir_cantidad(BigInt *cantidad)
     BigInt tmp = {0};
 
     printf("%s", TR("Cantidad en centimos (0, volver, gui o salir): ",
-                   "Amount in cents (0, back, gui or exit): "));
+                    "Amount in cents (0, back, gui or exit): "));
     /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     buffer = leer_linea_dinamica();
     if (buffer == NULL)
@@ -866,8 +901,8 @@ static int pedir_cantidad_admin(BigInt *cantidad)
     char *buffer = NULL;
     BigInt tmp = {0};
 
-    printf("%s", TR("Cantidad (volver, modo, gui o salir): ",
-                   "Amount (back, mode, gui or exit): "));
+    printf("%s",
+           TR("Cantidad (volver, modo, gui o salir): ", "Amount (back, mode, gui or exit): "));
     /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     buffer = leer_linea_dinamica();
     if (buffer == NULL)
@@ -925,9 +960,7 @@ static int pedir_indice_denominacion(size_t maximo, size_t *indice)
     char *fin;
     long v;
 
-    printf("%s%zu%s",
-           TR("Indice de denominacion (1-", "Denomination index (1-"),
-           maximo,
+    printf("%s%zu%s", TR("Indice de denominacion (1-", "Denomination index (1-"), maximo,
            TR(", o volver/modo/gui/salir): ", ", or back/mode/gui/exit): "));
     /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     if (!leer_linea(buffer, sizeof(buffer)))
@@ -989,15 +1022,14 @@ static int copiar_arreglo_bigint(const BigIntArray *origen, BigIntArray *destino
 
 /* limpiar_arreglo: Wrapper para destructores de BigInt. */
 void limpiar_arreglo(BigIntArray *arr);
-static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *monedas, const BigIntArray *stock, int usarStock);
+static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *monedas,
+                                   const BigIntArray *stock, int usarStock);
 
 /* imprimir_resultado: Muestra la solucion del calculo de forma entendible por consola. */
 
 /* funcion imprimir_sugerencia_cercana: contiene la logica principal de esta operacion. */
-static void imprimir_sugerencia_cercana(const BigInt *solicitado,
-                                        const BigInt *cubierto,
-                                        const BigIntArray *monedas,
-                                        const BigIntArray *solucion,
+static void imprimir_sugerencia_cercana(const BigInt *solicitado, const BigInt *cubierto,
+                                        const BigIntArray *monedas, const BigIntArray *solucion,
                                         int con_stock)
 {
     BigInt faltante = {0};
@@ -1016,11 +1048,8 @@ static void imprimir_sugerencia_cercana(const BigInt *solicitado,
     }
 
     printf("%s\n", TR("No existe cambio exacto.", "No exact change exists."));
-    printf("%s%s%s%s%s\n",
-           TR("Sugerencia cercana: cubrir ", "Close suggestion: cover "),
-           cubierto->digits,
-           TR(" c (faltan ", " c (missing "),
-           faltante.digits,
+    printf("%s%s%s%s%s\n", TR("Sugerencia cercana: cubrir ", "Close suggestion: cover "),
+           cubierto->digits, TR(" c (faltan ", " c (missing "), faltante.digits,
            TR(" c).", " c)."));
     /* if: comprueba con_stock antes de ejecutar esta rama. */
     if (con_stock)
@@ -1032,8 +1061,7 @@ static void imprimir_sugerencia_cercana(const BigInt *solicitado,
 }
 
 /* funcion preguntar_aceptar_sugerencia: contiene la logica principal de esta operacion. */
-static int preguntar_aceptar_sugerencia(const BigInt *solicitado,
-                                        const BigInt *cubierto,
+static int preguntar_aceptar_sugerencia(const BigInt *solicitado, const BigInt *cubierto,
                                         int con_stock)
 {
     BigInt faltante = {0};
@@ -1054,17 +1082,15 @@ static int preguntar_aceptar_sugerencia(const BigInt *solicitado,
         /* if: comprueba con_stock antes de ejecutar esta rama. */
         if (con_stock)
             printf("%s%s%s%s%s",
-                   TR("No hay cambio exacto. Sugerencia: devolver ", "No exact change. Suggestion: return "),
-                   cubierto->digits,
-                   TR(" c (faltan ", " c (missing "),
-                   faltante.digits,
+                   TR("No hay cambio exacto. Sugerencia: devolver ",
+                      "No exact change. Suggestion: return "),
+                   cubierto->digits, TR(" c (faltan ", " c (missing "), faltante.digits,
                    TR(" c). Aceptar? (si/no): ", " c). Accept? (yes/no): "));
         else
             printf("%s%s%s%s%s",
-                   TR("No hay cambio exacto. Sugerencia: cubrir ", "No exact change. Suggestion: cover "),
-                   cubierto->digits,
-                   TR(" c (faltan ", " c (missing "),
-                   faltante.digits,
+                   TR("No hay cambio exacto. Sugerencia: cubrir ",
+                      "No exact change. Suggestion: cover "),
+                   cubierto->digits, TR(" c (faltan ", " c (missing "), faltante.digits,
                    TR(" c). Aceptar? (si/no): ", " c). Accept? (yes/no): "));
 
         /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
@@ -1079,7 +1105,8 @@ static int preguntar_aceptar_sugerencia(const BigInt *solicitado,
         a_minusculas(comando);
 
         /* if: comprueba strcmp(comando, "si") == 0 || strcmp(comando, "s") == 0 || strcmp(com... antes de ejecutar esta rama. */
-        if (strcmp(comando, "si") == 0 || strcmp(comando, "s") == 0 || strcmp(comando, "yes") == 0 || strcmp(comando, "y") == 0)
+        if (strcmp(comando, "si") == 0 || strcmp(comando, "s") == 0 ||
+            strcmp(comando, "yes") == 0 || strcmp(comando, "y") == 0)
         {
             bigint_free(&faltante);
             return 1;
@@ -1092,14 +1119,13 @@ static int preguntar_aceptar_sugerencia(const BigInt *solicitado,
             return 0;
         }
 
-        printf("%s\n", TR("Respuesta invalida. Escriba si o no.",
-                          "Invalid response. Type yes or no."));
+        printf("%s\n",
+               TR("Respuesta invalida. Escriba si o no.", "Invalid response. Type yes or no."));
     }
 }
 
 /* funcion aplicar_devolucion_stock: contiene la logica principal de esta operacion. */
-static int aplicar_devolucion_stock(const char *monedaClave,
-                                    BigIntArray *stock,
+static int aplicar_devolucion_stock(const char *monedaClave, BigIntArray *stock,
                                     const BigIntArray *solucion)
 {
     return consumir_stock_moneda_transaccional(monedaClave, solucion, stock);
@@ -1114,12 +1140,14 @@ static void imprimir_stock_administrador(const BigIntArray *monedas, const BigIn
     dibujar_linea();
     /* for: itera segun size_t i = 0; i < monedas->len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < monedas->len; i++)
-        printf("[%zu] Denom %s c -> stock %s\n", i + 1, monedas->items[i].digits, stock->items[i].digits);
+        printf("[%zu] Denom %s c -> stock %s\n", i + 1, monedas->items[i].digits,
+               stock->items[i].digits);
     dibujar_linea();
 }
 
 /* funcion mostrar_resumen_moneda: contiene la logica principal de esta operacion. */
-static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *monedas, const BigIntArray *stock, int usarStock)
+static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *monedas,
+                                   const BigIntArray *stock, int usarStock)
 {
     const BigInt *minDenom;
     const BigInt *maxDenom;
@@ -1128,8 +1156,8 @@ static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *m
     /* if: comprueba monedas == NULL || monedas->items == NULL || monedas->len == 0 antes de ejecutar esta rama. */
     if (monedas == NULL || monedas->items == NULL || monedas->len == 0)
     {
-            printf("%s\n", TR("No hay denominaciones cargadas para mostrar resumen.",
-                              "No denominations loaded to show the summary."));
+        printf("%s\n", TR("No hay denominaciones cargadas para mostrar resumen.",
+                          "No denominations loaded to show the summary."));
         return;
     }
 
@@ -1148,7 +1176,8 @@ static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *m
     }
 
     dibujar_linea();
-    printf("%s %s\n", TR("Resumen de moneda:", "Currency summary:"), monedaClave != NULL ? monedaClave : TR("(sin nombre)", "(unnamed)"));
+    printf("%s %s\n", TR("Resumen de moneda:", "Currency summary:"),
+           monedaClave != NULL ? monedaClave : TR("(sin nombre)", "(unnamed)"));
     printf("%s %zu\n", TR("Denominaciones cargadas:", "Loaded denominations:"), monedas->len);
     printf("%s %s c\n", TR("Denominacion minima:", "Minimum denomination:"), minDenom->digits);
     printf("%s %s c\n", TR("Denominacion maxima:", "Maximum denomination:"), maxDenom->digits);
@@ -1165,8 +1194,8 @@ static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *m
     /* if: comprueba stock == NULL || stock->items == NULL || stock->len != monedas->len antes de ejecutar esta rama. */
     if (stock == NULL || stock->items == NULL || stock->len != monedas->len)
     {
-            printf("%s\n", TR("No hay stock valido para calcular resumen de inventario.",
-                              "There is no valid stock to compute the inventory summary."));
+        printf("%s\n", TR("No hay stock valido para calcular resumen de inventario.",
+                          "There is no valid stock to compute the inventory summary."));
         dibujar_linea();
         return;
     }
@@ -1209,12 +1238,13 @@ static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *m
         /* if: comprueba ok antes de ejecutar esta rama. */
         if (ok)
         {
-            printf("%s %s\n", TR("Total de piezas en stock:", "Total pieces in stock:"), totalPiezas.digits);
-            printf("%s %s c\n", TR("Valor total del stock:", "Total stock value:"), totalValor.digits);
+            printf("%s %s\n", TR("Total de piezas en stock:", "Total pieces in stock:"),
+                   totalPiezas.digits);
+            printf("%s %s c\n", TR("Valor total del stock:", "Total stock value:"),
+                   totalValor.digits);
             registrar_historialf("Resumen consultado | Moneda=%s | Piezas=%s | Valor=%s c",
                                  monedaClave != NULL ? monedaClave : "(sin nombre)",
-                                 totalPiezas.digits,
-                                 totalValor.digits);
+                                 totalPiezas.digits, totalValor.digits);
         }
         else
         {
@@ -1238,11 +1268,15 @@ static int pedir_subopcion_cambio(int permitir_limite)
 
     /* if: comprueba permitir_limite antes de ejecutar esta rama. */
     if (permitir_limite)
-        printf("%s", TR("Subopcion cambio (tradicional|1 / especifico|2 / historial|3 / resumen|4 / limite|5|l, volver, modo, gui o salir): ",
-                        "Change option (traditional|1 / specific|2 / history|3 / summary|4 / limit|5|l, back, mode, gui or exit): "));
+        printf(
+            "%s",
+            TR("Subopcion cambio (tradicional|1 / especifico|2 / historial|3 / resumen|4 / limite|5|l, volver, modo, gui o salir): ",
+               "Change option (traditional|1 / specific|2 / history|3 / summary|4 / limit|5|l, back, mode, gui or exit): "));
     else
-        printf("%s", TR("Subopcion cambio (tradicional|1 / especifico|2 / historial|3 / resumen|4, volver, modo, gui o salir): ",
-                        "Change option (traditional|1 / specific|2 / history|3 / summary|4, back, mode, gui or exit): "));
+        printf(
+            "%s",
+            TR("Subopcion cambio (tradicional|1 / especifico|2 / historial|3 / resumen|4, volver, modo, gui o salir): ",
+               "Change option (traditional|1 / specific|2 / history|3 / summary|4, back, mode, gui or exit): "));
     /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     if (!leer_linea(buffer, sizeof(buffer)))
         return -1;
@@ -1265,10 +1299,12 @@ static int pedir_subopcion_cambio(int permitir_limite)
     if (progvoraz_cmd_is_back(comando))
         return 2;
     /* if: comprueba strcmp(comando, "tradicional") == 0 || strcmp(comando, "t") == 0 || s... antes de ejecutar esta rama. */
-    if (progvoraz_cmd_is_traditional(comando) || strcmp(comando, "t") == 0 || strcmp(comando, "1") == 0)
+    if (progvoraz_cmd_is_traditional(comando) || strcmp(comando, "t") == 0 ||
+        strcmp(comando, "1") == 0)
         return 1;
     /* if: comprueba strcmp(comando, "especifico") == 0 || strcmp(comando, "e") == 0 || st... antes de ejecutar esta rama. */
-    if (progvoraz_cmd_is_specific(comando) || strcmp(comando, "e") == 0 || strcmp(comando, "2") == 0)
+    if (progvoraz_cmd_is_specific(comando) || strcmp(comando, "e") == 0 ||
+        strcmp(comando, "2") == 0)
         return 5;
     /* if: comprueba strcmp(comando, "historial") == 0 || strcmp(comando, "h") == 0 || str... antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_history(comando) || strcmp(comando, "h") == 0 || strcmp(comando, "3") == 0)
@@ -1277,7 +1313,8 @@ static int pedir_subopcion_cambio(int permitir_limite)
     if (progvoraz_cmd_is_summary(comando) || strcmp(comando, "r") == 0 || strcmp(comando, "4") == 0)
         return 7;
     /* if: comprueba permitir_limite && (strcmp(comando, "limite") == 0 || strcmp(comando,... antes de ejecutar esta rama. */
-    if (permitir_limite && (progvoraz_cmd_is_limit(comando) || strcmp(comando, "l") == 0 || strcmp(comando, "5") == 0))
+    if (permitir_limite &&
+        (progvoraz_cmd_is_limit(comando) || strcmp(comando, "l") == 0 || strcmp(comando, "5") == 0))
         return 8;
 
     return 0;
@@ -1303,7 +1340,8 @@ static int parse_size_t_positivo(const char *texto, size_t *valor_out)
 }
 
 /* funcion parse_restriccion_monedas_texto: contiene la logica principal de esta operacion. */
-static int parse_restriccion_monedas_texto(const char *entrada, size_t *min_monedas, size_t *max_monedas)
+static int parse_restriccion_monedas_texto(const char *entrada, size_t *min_monedas,
+                                           size_t *max_monedas)
 {
     char limpio[128];
     size_t i = 0;
@@ -1390,7 +1428,7 @@ static int pedir_restriccion_monedas(size_t *min_monedas, size_t *max_monedas)
     char comando[128];
 
     printf("%s", TR("Restriccion de monedas (N, =N, N-M, volver, modo, gui o salir): ",
-                   "Coin restriction (N, =N, N-M, back, mode, gui or exit): "));
+                    "Coin restriction (N, =N, N-M, back, mode, gui or exit): "));
     /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     if (!leer_linea(buffer, sizeof(buffer)))
         return -1;
@@ -1420,18 +1458,18 @@ static int pedir_restriccion_monedas(size_t *min_monedas, size_t *max_monedas)
     return 1;
 }
 
-static int calcular_total_valor(const BigIntArray *monedas, const BigIntArray *cantidades, BigInt *total);
+static int calcular_total_valor(const BigIntArray *monedas, const BigIntArray *cantidades,
+                                BigInt *total);
 
 /* funcion validar_cambio_especifico_ilimitado: contiene la logica principal de esta operacion. */
 static int validar_cambio_especifico_ilimitado(const BigIntArray *monedas,
                                                const BigIntArray *entregadas,
                                                const BigIntArray *devolucion,
-                                               BigInt *totalEntregado,
-                                               BigInt *totalDevolucion)
+                                               BigInt *totalEntregado, BigInt *totalDevolucion)
 {
     /* if: comprueba monedas == NULL || entregadas == NULL || devolucion == NULL || antes de ejecutar esta rama. */
-    if (monedas == NULL || entregadas == NULL || devolucion == NULL ||
-        totalEntregado == NULL || totalDevolucion == NULL)
+    if (monedas == NULL || entregadas == NULL || devolucion == NULL || totalEntregado == NULL ||
+        totalDevolucion == NULL)
         return 0;
 
     /* if: comprueba monedas->len != entregadas->len || monedas->len != devolucion->len antes de ejecutar esta rama. */
@@ -1448,12 +1486,14 @@ static int validar_cambio_especifico_ilimitado(const BigIntArray *monedas,
 
 /* pedir_cantidades_por_denominacion: Bucle input para introducir cuanto billete de CADA clase estamos operando. */
 /* funcion pedir_cantidades_por_denominacion: contiene la logica principal de esta operacion. */
-static int pedir_cantidades_por_denominacion(const BigIntArray *monedas, const char *titulo, BigIntArray *cantidades)
+static int pedir_cantidades_por_denominacion(const BigIntArray *monedas, const char *titulo,
+                                             BigIntArray *cantidades)
 {
     size_t i;
 
     /* if: comprueba monedas == NULL || monedas->items == NULL || monedas->len == 0 || tit... antes de ejecutar esta rama. */
-    if (monedas == NULL || monedas->items == NULL || monedas->len == 0 || titulo == NULL || cantidades == NULL)
+    if (monedas == NULL || monedas->items == NULL || monedas->len == 0 || titulo == NULL ||
+        cantidades == NULL)
         return 0;
 
     /* if: comprueba !bigint_array_create(cantidades, monedas->len) antes de ejecutar esta rama. */
@@ -1473,9 +1513,7 @@ static int pedir_cantidades_por_denominacion(const BigIntArray *monedas, const c
             BigInt cantidad = {0};
 
             printf("%s%s%s\n", "", "", "");
-            printf("%s%s%s",
-                   TR("Cantidad para ", "Quantity for "),
-                   monedas->items[i].digits,
+            printf("%s%s%s", TR("Cantidad para ", "Quantity for "), monedas->items[i].digits,
                    TR(" c (volver/modo/gui/salir): ", " c (back/mode/gui/exit): "));
             /* Atrapa la lectura bloqueando con I/O fgets. */
             /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
@@ -1555,7 +1593,8 @@ static int pedir_cantidades_por_denominacion(const BigIntArray *monedas, const c
 
 /* calcular_total_valor: Multiplica el vector unitario (valores faciales) con el escalar unitario (unidades). Total acumulado. */
 /* funcion calcular_total_valor: contiene la logica principal de esta operacion. */
-static int calcular_total_valor(const BigIntArray *monedas, const BigIntArray *cantidades, BigInt *total)
+static int calcular_total_valor(const BigIntArray *monedas, const BigIntArray *cantidades,
+                                BigInt *total)
 {
     BigInt acumulado = {0};
 
@@ -1611,10 +1650,8 @@ static int calcular_total_valor(const BigIntArray *monedas, const BigIntArray *c
 static int aplicar_cambio_especifico_stock(const BigIntArray *monedas,
                                            const BigIntArray *stockActual,
                                            const BigIntArray *entregadas,
-                                           const BigIntArray *devolucion,
-                                           BigIntArray *stockNuevo,
-                                           BigInt *totalEntregado,
-                                           BigInt *totalDevolucion)
+                                           const BigIntArray *devolucion, BigIntArray *stockNuevo,
+                                           BigInt *totalEntregado, BigInt *totalDevolucion)
 {
     /* if: comprueba monedas == NULL || stockActual == NULL || entregadas == NULL || devol... antes de ejecutar esta rama. */
     if (monedas == NULL || stockActual == NULL || entregadas == NULL || devolucion == NULL ||
@@ -1622,7 +1659,8 @@ static int aplicar_cambio_especifico_stock(const BigIntArray *monedas,
         return 0;
 
     /* if: comprueba monedas->len != stockActual->len || monedas->len != entregadas->len |... antes de ejecutar esta rama. */
-    if (monedas->len != stockActual->len || monedas->len != entregadas->len || monedas->len != devolucion->len)
+    if (monedas->len != stockActual->len || monedas->len != entregadas->len ||
+        monedas->len != devolucion->len)
         return 0;
 
     /* if: comprueba !calcular_total_valor(monedas, entregadas, totalEntregado) || antes de ejecutar esta rama. */
@@ -1773,7 +1811,10 @@ static int flujo_conversion_interactiva(void)
     /* if: comprueba !fetch_exchange_rate(claveOrigen, claveDestino, &tasa) antes de ejecutar esta rama. */
     if (!fetch_exchange_rate(claveOrigen, claveDestino, &tasa))
     {
-        printf("%s %s -> %s\n", TR("No se pudo obtener la tasa de cambio para", "Could not get the exchange rate for"), claveOrigen, claveDestino);
+        printf(
+            "%s %s -> %s\n",
+            TR("No se pudo obtener la tasa de cambio para", "Could not get the exchange rate for"),
+            claveOrigen, claveDestino);
         bigint_free(&cantidad);
         return 0;
     }
@@ -1788,7 +1829,8 @@ static int flujo_conversion_interactiva(void)
         /* if: comprueba !bigint_init(&cantidadDestino, tmp) antes de ejecutar esta rama. */
         if (!bigint_init(&cantidadDestino, tmp))
         {
-            printf("%s\n", TR("Error interno al convertir monto destino.", "Internal error while converting the target amount."));
+            printf("%s\n", TR("Error interno al convertir monto destino.",
+                              "Internal error while converting the target amount."));
             bigint_free(&cantidad);
             return 0;
         }
@@ -1798,14 +1840,16 @@ static int flujo_conversion_interactiva(void)
     /* if: comprueba !validar_consistencia_moneda(claveDestino) antes de ejecutar esta rama. */
     if (!validar_consistencia_moneda(claveDestino))
     {
-        printf("%s\n", TR("Moneda destino inconsistente o no encontrada.", "Target currency is inconsistent or was not found."));
+        printf("%s\n", TR("Moneda destino inconsistente o no encontrada.",
+                          "Target currency is inconsistent or was not found."));
         goto cleanup;
     }
 
     /* if: comprueba !cargar_denominaciones_moneda(claveDestino, &monedas) antes de ejecutar esta rama. */
     if (!cargar_denominaciones_moneda(claveDestino, &monedas))
     {
-        printf("%s\n", TR("No se encontraron denominaciones para la moneda destino.", "No denominations were found for the target currency."));
+        printf("%s\n", TR("No se encontraron denominaciones para la moneda destino.",
+                          "No denominations were found for the target currency."));
         goto cleanup;
     }
 
@@ -1815,7 +1859,8 @@ static int flujo_conversion_interactiva(void)
         /* if: comprueba !cargar_stock_moneda(claveDestino, &stock) antes de ejecutar esta rama. */
         if (!cargar_stock_moneda(claveDestino, &stock))
         {
-            printf("%s\n", TR("No se encontro stock para la moneda destino.", "No stock was found for the target currency."));
+            printf("%s\n", TR("No se encontro stock para la moneda destino.",
+                              "No stock was found for the target currency."));
             goto cleanup;
         }
     }
@@ -1830,15 +1875,11 @@ static int flujo_conversion_interactiva(void)
     if (estado)
     {
         printf("%s %s %s-centimos -> %s %s-centimos | %s=%.6f\n",
-               TR("Conversion aplicada:", "Conversion applied:"),
-               cantidad.digits, claveOrigen, cantidadDestino.digits, claveDestino,
-               TR("tasa", "rate"), tasa);
+               TR("Conversion aplicada:", "Conversion applied:"), cantidad.digits, claveOrigen,
+               cantidadDestino.digits, claveDestino, TR("tasa", "rate"), tasa);
         imprimir_resultado(&monedas, &solucion, usarStock ? &stock : NULL, usarStock ? 1 : 0);
         registrar_historialf("Conversion %s->%s | Origen=%s c | Destino=%s c | Tasa=%f",
-                             claveOrigen,
-                             claveDestino,
-                             cantidad.digits,
-                             cantidadDestino.digits,
+                             claveOrigen, claveDestino, cantidad.digits, cantidadDestino.digits,
                              tasa);
     }
     else
@@ -1950,7 +1991,8 @@ int app_console_run(void)
                     break;
                 }
 
-                printf("%s\n", TR("Opcion no valida. Intente de nuevo.", "Invalid option. Try again."));
+                printf("%s\n",
+                       TR("Opcion no valida. Intente de nuevo.", "Invalid option. Try again."));
             }
         }
 
@@ -1977,7 +2019,8 @@ int app_console_run(void)
             limpiar_arreglo(&monedas);
 
             mostrar_monedas_disponibles(opcion);
-            printf("%s", TR("Nombre de la moneda ('modo', 'volver', 'gui' o 'salir'): ", "Currency name ('mode', 'back', 'gui' or 'exit'): "));
+            printf("%s", TR("Nombre de la moneda ('modo', 'volver', 'gui' o 'salir'): ",
+                            "Currency name ('mode', 'back', 'gui' or 'exit'): "));
 
             /* Espera I/O bloqueante. */
             /* if: comprueba !leer_linea(moneda, sizeof(moneda)) antes de ejecutar esta rama. */
@@ -1992,7 +2035,8 @@ int app_console_run(void)
             /* if: comprueba moneda[0] == '\0' antes de ejecutar esta rama. */
             if (moneda[0] == '\0')
             {
-                printf("%s\n", TR("Nombre de moneda no valido. Intente de nuevo.", "Invalid currency name. Try again."));
+                printf("%s\n", TR("Nombre de moneda no valido. Intente de nuevo.",
+                                  "Invalid currency name. Try again."));
                 continue;
             }
 
@@ -2021,14 +2065,18 @@ int app_console_run(void)
             /* if: comprueba !validar_consistencia_moneda(monedaClave) antes de ejecutar esta rama. */
             if (!validar_consistencia_moneda(monedaClave))
             {
-                printf("%s\n", TR("Moneda no valida o inconsistente (denominaciones/stock). Intente de nuevo.", "Invalid or inconsistent currency (denominations/stock). Try again."));
+                printf(
+                    "%s\n",
+                    TR("Moneda no valida o inconsistente (denominaciones/stock). Intente de nuevo.",
+                       "Invalid or inconsistent currency (denominations/stock). Try again."));
                 continue;
             }
 
             /* if: comprueba !cargar_denominaciones_moneda(monedaClave, &monedas) antes de ejecutar esta rama. */
             if (!cargar_denominaciones_moneda(monedaClave, &monedas))
             {
-                printf("%s\n", TR("No se encontro la moneda en monedas.txt. Intente de nuevo.", "Currency not found in monedas.txt. Try again."));
+                printf("%s\n", TR("No se encontro la moneda en monedas.txt. Intente de nuevo.",
+                                  "Currency not found in monedas.txt. Try again."));
                 continue;
             }
 
@@ -2039,7 +2087,9 @@ int app_console_run(void)
                 if (!cargar_stock_moneda(monedaClave, &stock))
                 {
                     limpiar_arreglo(&monedas);
-                    printf("%s\n", TR("No se encontro stock para la moneda seleccionada. Intente de nuevo.", "No stock found for the selected currency. Try again."));
+                    printf("%s\n",
+                           TR("No se encontro stock para la moneda seleccionada. Intente de nuevo.",
+                              "No stock found for the selected currency. Try again."));
                     continue;
                 }
             }
@@ -2060,8 +2110,10 @@ int app_console_run(void)
                     int estadoDelta;
 
                     imprimir_stock_administrador(&monedas, &stock);
-                    printf("%s", TR("Accion admin (anadir/quitar/historial/resumen, volver, modo, gui, salir): ",
-                                   "Admin action (add/remove/history/summary, back, mode, gui, exit): "));
+                    printf(
+                        "%s",
+                        TR("Accion admin (anadir/quitar/historial/resumen, volver, modo, gui, salir): ",
+                           "Admin action (add/remove/history/summary, back, mode, gui, exit): "));
 
                     /* Bloqueo en consola. */
                     /* if: comprueba !leer_linea(accion, sizeof(accion)) antes de ejecutar esta rama. */
@@ -2194,17 +2246,17 @@ int app_console_run(void)
                         continue;
                     }
 
-                    if (!ajustar_stock_moneda_transaccional(monedaClave, idxDenom,
-                                                           &delta, esSuma, &stock))
-                        printf("%s\n", TR("No se pudo actualizar el archivo de stock.", "Could not update the stock file."));
+                    if (!ajustar_stock_moneda_transaccional(monedaClave, idxDenom, &delta, esSuma,
+                                                            &stock))
+                        printf("%s\n", TR("No se pudo actualizar el archivo de stock.",
+                                          "Could not update the stock file."));
                     else
                     {
                         registrar_historialf("Admin %s | Moneda=%s | Denom=%s c | Cantidad=%s",
-                                             esSuma ? "ANADIR" : "QUITAR",
-                                             monedaClave,
-                                             monedas.items[idxDenom].digits,
-                                             delta.digits);
-                        printf("%s\n", TR("Stock actualizado correctamente.", "Stock updated successfully."));
+                                             esSuma ? "ANADIR" : "QUITAR", monedaClave,
+                                             monedas.items[idxDenom].digits, delta.digits);
+                        printf("%s\n", TR("Stock actualizado correctamente.",
+                                          "Stock updated successfully."));
                     }
 
                     bigint_free(&delta);
@@ -2272,7 +2324,8 @@ int app_console_run(void)
                     /* if: comprueba subopcionStock == 7 antes de ejecutar esta rama. */
                     if (subopcionStock == 7)
                     {
-                        mostrar_resumen_moneda(monedaClave, &monedas, opcion == 'b' ? &stock : NULL, opcion == 'b');
+                        mostrar_resumen_moneda(monedaClave, &monedas, opcion == 'b' ? &stock : NULL,
+                                               opcion == 'b');
                         continue;
                     }
                 }
@@ -2288,7 +2341,8 @@ int app_console_run(void)
                     int estadoEntrada;
                     int estadoDevolucion;
 
-                    estadoEntrada = pedir_cantidades_por_denominacion(&monedas, "Monedas/Billetes entregados por el usuario:", &entregadas);
+                    estadoEntrada = pedir_cantidades_por_denominacion(
+                        &monedas, "Monedas/Billetes entregados por el usuario:", &entregadas);
                     /* Chequeos de magiks... */
                     /* if: comprueba estadoEntrada == -1 antes de ejecutar esta rama. */
                     if (estadoEntrada == -1)
@@ -2322,7 +2376,9 @@ int app_console_run(void)
                         continue;
                     }
 
-                    estadoDevolucion = pedir_cantidades_por_denominacion(&monedas, "Cambio especifico solicitado (cantidades a devolver):", &devolucion);
+                    estadoDevolucion = pedir_cantidades_por_denominacion(
+                        &monedas,
+                        "Cambio especifico solicitado (cantidades a devolver):", &devolucion);
                     /* Chequeo magiks... */
                     /* if: comprueba estadoDevolucion == -1 antes de ejecutar esta rama. */
                     if (estadoDevolucion == -1)
@@ -2367,10 +2423,13 @@ int app_console_run(void)
 
                     /* Validador de consistencia monetaria pura (Total Depositado == Total Exigido). */
                     /* if: comprueba !validar_cambio_especifico_ilimitado(&monedas, &entregadas, &devoluci... antes de ejecutar esta rama. */
-                    if (!validar_cambio_especifico_ilimitado(&monedas, &entregadas, &devolucion, &totalEntregado, &totalDevolucion))
+                    if (!validar_cambio_especifico_ilimitado(&monedas, &entregadas, &devolucion,
+                                                             &totalEntregado, &totalDevolucion))
                     {
-                        printf("%s\n", TR("No se pudo aplicar cambio especifico en modo ilimitado. Verifica que el total entregado sea igual al total solicitado.",
-                                          "Could not apply the specific change in unlimited mode. Verify that the delivered total matches the requested total."));
+                        printf(
+                            "%s\n",
+                            TR("No se pudo aplicar cambio especifico en modo ilimitado. Verifica que el total entregado sea igual al total solicitado.",
+                               "Could not apply the specific change in unlimited mode. Verify that the delivered total matches the requested total."));
                         limpiar_arreglo(&entregadas);
                         limpiar_arreglo(&devolucion);
                         bigint_free(&totalEntregado);
@@ -2379,14 +2438,13 @@ int app_console_run(void)
                     }
 
                     printf("%s %s c | %s %s c\n",
-                           TR("Cambio especifico aplicado en modo ilimitado. Total entregado:", "Specific change applied in unlimited mode. Delivered total:"),
-                           totalEntregado.digits,
-                           TR("Total devuelto:", "Returned total:"),
+                           TR("Cambio especifico aplicado en modo ilimitado. Total entregado:",
+                              "Specific change applied in unlimited mode. Delivered total:"),
+                           totalEntregado.digits, TR("Total devuelto:", "Returned total:"),
                            totalDevolucion.digits);
                     imprimir_resultado(&monedas, &devolucion, NULL, 0);
                     registrar_historialf("Cambio especifico ilimitado | Moneda=%s | Total=%s c",
-                                         monedaClave,
-                                         totalEntregado.digits);
+                                         monedaClave, totalEntregado.digits);
 
                     limpiar_arreglo(&entregadas);
                     limpiar_arreglo(&devolucion);
@@ -2407,7 +2465,11 @@ int app_console_run(void)
                     int estadoEntrada;
                     int estadoDevolucion;
 
-                    estadoEntrada = pedir_cantidades_por_denominacion(&monedas, TR("Monedas/Billetes entregados por el usuario:", "Coins/bills delivered by the user:"), &entregadas);
+                    estadoEntrada = pedir_cantidades_por_denominacion(
+                        &monedas,
+                        TR("Monedas/Billetes entregados por el usuario:",
+                           "Coins/bills delivered by the user:"),
+                        &entregadas);
                     /* Magiks... */
                     /* if: comprueba estadoEntrada == -1 antes de ejecutar esta rama. */
                     if (estadoEntrada == -1)
@@ -2437,11 +2499,16 @@ int app_console_run(void)
                     /* if: comprueba estadoEntrada == 0 antes de ejecutar esta rama. */
                     if (estadoEntrada == 0)
                     {
-                        printf("%s\n", TR("No se pudieron leer cantidades entregadas.", "Could not read the delivered quantities."));
+                        printf("%s\n", TR("No se pudieron leer cantidades entregadas.",
+                                          "Could not read the delivered quantities."));
                         continue;
                     }
 
-                    estadoDevolucion = pedir_cantidades_por_denominacion(&monedas, TR("Cambio especifico solicitado (cantidades a devolver):", "Specific requested change (quantities to return):"), &devolucion);
+                    estadoDevolucion = pedir_cantidades_por_denominacion(
+                        &monedas,
+                        TR("Cambio especifico solicitado (cantidades a devolver):",
+                           "Specific requested change (quantities to return):"),
+                        &devolucion);
                     /* Magiks y purgados condicionales por cada break... */
                     /* if: comprueba estadoDevolucion == -1 antes de ejecutar esta rama. */
                     if (estadoDevolucion == -1)
@@ -2486,10 +2553,14 @@ int app_console_run(void)
 
                     /* Ejecuta rutina compleja de validacion atomica (Balance total == Balance Devuelto AND StockFisico >= Billetes Devueltos). */
                     /* if: comprueba !aplicar_cambio_especifico_stock(&monedas, &stock, &entregadas, &devo... antes de ejecutar esta rama. */
-                    if (!aplicar_cambio_especifico_stock(&monedas, &stock, &entregadas, &devolucion, &stockNuevo, &totalEntregado, &totalDevolucion))
+                    if (!aplicar_cambio_especifico_stock(&monedas, &stock, &entregadas, &devolucion,
+                                                         &stockNuevo, &totalEntregado,
+                                                         &totalDevolucion))
                     {
-                        printf("%s\n", TR("No se pudo aplicar cambio especifico. Verifica que el total entregado sea igual al total solicitado y que el stock alcance.",
-                                          "Could not apply the specific change. Verify that the delivered total matches the requested total and that stock is sufficient."));
+                        printf(
+                            "%s\n",
+                            TR("No se pudo aplicar cambio especifico. Verifica que el total entregado sea igual al total solicitado y que el stock alcance.",
+                               "Could not apply the specific change. Verify that the delivered total matches the requested total and that stock is sufficient."));
                         limpiar_arreglo(&entregadas);
                         limpiar_arreglo(&devolucion);
                         limpiar_arreglo(&stockNuevo);
@@ -2500,9 +2571,11 @@ int app_console_run(void)
 
                     /* Intenta commitear el cambio al archivo de texto fisico en disco duro. */
                     /* if: comprueba !actualizar_stock_moneda(monedaClave, &stockNuevo) antes de ejecutar esta rama. */
-                    if (!intercambiar_stock_moneda_transaccional(monedaClave, &entregadas, &devolucion, &stockNuevo))
+                    if (!intercambiar_stock_moneda_transaccional(monedaClave, &entregadas,
+                                                                 &devolucion, &stockNuevo))
                     {
-                        printf("%s\n", TR("No se pudo actualizar el archivo de stock.", "Could not update the stock file."));
+                        printf("%s\n", TR("No se pudo actualizar el archivo de stock.",
+                                          "Could not update the stock file."));
                         limpiar_arreglo(&entregadas);
                         limpiar_arreglo(&devolucion);
                         limpiar_arreglo(&stockNuevo);
@@ -2515,14 +2588,13 @@ int app_console_run(void)
                     stock = stockNuevo;
 
                     printf("%s %s c | %s %s c\n",
-                           TR("Cambio especifico aplicado. Total entregado:", "Specific change applied. Delivered total:"),
-                           totalEntregado.digits,
-                           TR("Total devuelto:", "Returned total:"),
+                           TR("Cambio especifico aplicado. Total entregado:",
+                              "Specific change applied. Delivered total:"),
+                           totalEntregado.digits, TR("Total devuelto:", "Returned total:"),
                            totalDevolucion.digits);
                     imprimir_resultado(&monedas, &devolucion, &stock, 1);
                     registrar_historialf("Cambio especifico con stock | Moneda=%s | Total=%s c",
-                                         monedaClave,
-                                         totalEntregado.digits);
+                                         monedaClave, totalEntregado.digits);
 
                     limpiar_arreglo(&entregadas);
                     limpiar_arreglo(&devolucion);
@@ -2621,7 +2693,8 @@ int app_console_run(void)
                 {
                     /* if: comprueba usar_restriccion antes de ejecutar esta rama. */
                     if (usar_restriccion)
-                        resultado = calcular_cambio_optimo_con_rango(&cantidad, &monedas, min_monedas, max_monedas, &solucion);
+                        resultado = calcular_cambio_optimo_con_rango(
+                            &cantidad, &monedas, min_monedas, max_monedas, &solucion);
                     else
                         resultado = calcular_cambio_optimo(&cantidad, &monedas, &solucion);
 
@@ -2631,27 +2704,22 @@ int app_console_run(void)
                         imprimir_resultado(&monedas, &solucion, NULL, 0);
                         /* if: comprueba usar_restriccion antes de ejecutar esta rama. */
                         if (usar_restriccion)
-                            registrar_historialf("Cambio con restriccion ilimitado | Moneda=%s | Monto=%s c | Restriccion=%zu-%zu",
-                                                 monedaClave,
-                                                 cantidad.digits,
-                                                 min_monedas,
-                                                 max_monedas);
+                            registrar_historialf(
+                                "Cambio con restriccion ilimitado | Moneda=%s | Monto=%s c | Restriccion=%zu-%zu",
+                                monedaClave, cantidad.digits, min_monedas, max_monedas);
                         else
-                            registrar_historialf("Cambio tradicional ilimitado | Moneda=%s | Monto=%s c",
-                                                 monedaClave,
-                                                 cantidad.digits);
+                            registrar_historialf(
+                                "Cambio tradicional ilimitado | Moneda=%s | Monto=%s c",
+                                monedaClave, cantidad.digits);
                     }
                     else
                     {
                         BigInt montoCubierto = {0};
                         BigIntArray sugerencia = {0};
                         int decision;
-                        int okCercano = calcular_cambio_cercano_con_rango(&cantidad,
-                                                                          &monedas,
-                                                                          min_cercano,
-                                                                          max_cercano,
-                                                                          &montoCubierto,
-                                                                          &sugerencia);
+                        int okCercano = calcular_cambio_cercano_con_rango(
+                            &cantidad, &monedas, min_cercano, max_cercano, &montoCubierto,
+                            &sugerencia);
 
                         /* if: comprueba okCercano antes de ejecutar esta rama. */
                         if (okCercano)
@@ -2672,11 +2740,11 @@ int app_console_run(void)
                             /* if: comprueba decision == 1 antes de ejecutar esta rama. */
                             if (decision == 1)
                             {
-                                imprimir_sugerencia_cercana(&cantidad, &montoCubierto, &monedas, &sugerencia, 0);
-                                registrar_historialf("Cambio cercano aceptado ilimitado | Moneda=%s | Solicitado=%s c | Cubierto=%s c",
-                                                     monedaClave,
-                                                     cantidad.digits,
-                                                     montoCubierto.digits);
+                                imprimir_sugerencia_cercana(&cantidad, &montoCubierto, &monedas,
+                                                            &sugerencia, 0);
+                                registrar_historialf(
+                                    "Cambio cercano aceptado ilimitado | Moneda=%s | Solicitado=%s c | Cubierto=%s c",
+                                    monedaClave, cantidad.digits, montoCubierto.digits);
                             }
                             else
                             {
@@ -2690,7 +2758,8 @@ int app_console_run(void)
                         {
                             /* if: comprueba usar_restriccion antes de ejecutar esta rama. */
                             if (usar_restriccion)
-                                printf("No existe cambio exacto para esa cantidad con la restriccion indicada.\n");
+                                printf(
+                                    "No existe cambio exacto para esa cantidad con la restriccion indicada.\n");
                             else
                                 printf("No existe cambio exacto para esa cantidad.\n");
                         }
@@ -2700,9 +2769,11 @@ int app_console_run(void)
                 {
                     /* if: comprueba usar_restriccion antes de ejecutar esta rama. */
                     if (usar_restriccion)
-                        resultado = calcular_cambio_optimo_stock_con_rango(&cantidad, &monedas, &stock, min_monedas, max_monedas, &solucion);
+                        resultado = calcular_cambio_optimo_stock_con_rango(
+                            &cantidad, &monedas, &stock, min_monedas, max_monedas, &solucion);
                     else
-                        resultado = calcular_cambio_optimo_stock(&cantidad, &monedas, &stock, &solucion);
+                        resultado =
+                            calcular_cambio_optimo_stock(&cantidad, &monedas, &stock, &solucion);
 
                     /* Si encontro una respuesta viable. */
                     /* if: comprueba resultado antes de ejecutar esta rama. */
@@ -2720,28 +2791,22 @@ int app_console_run(void)
                         imprimir_resultado(&monedas, &solucion, &stock, 1);
                         /* if: comprueba usar_restriccion antes de ejecutar esta rama. */
                         if (usar_restriccion)
-                            registrar_historialf("Cambio con restriccion con stock | Moneda=%s | Monto=%s c | Restriccion=%zu-%zu",
-                                                 monedaClave,
-                                                 cantidad.digits,
-                                                 min_monedas,
-                                                 max_monedas);
+                            registrar_historialf(
+                                "Cambio con restriccion con stock | Moneda=%s | Monto=%s c | Restriccion=%zu-%zu",
+                                monedaClave, cantidad.digits, min_monedas, max_monedas);
                         else
-                            registrar_historialf("Cambio tradicional con stock | Moneda=%s | Monto=%s c",
-                                                 monedaClave,
-                                                 cantidad.digits);
+                            registrar_historialf(
+                                "Cambio tradicional con stock | Moneda=%s | Monto=%s c",
+                                monedaClave, cantidad.digits);
                     }
                     else
                     {
                         BigInt montoCubierto = {0};
                         BigIntArray sugerencia = {0};
                         int decision;
-                        int okCercano = calcular_cambio_cercano_stock_con_rango(&cantidad,
-                                                                                &monedas,
-                                                                                &stock,
-                                                                                min_cercano,
-                                                                                max_cercano,
-                                                                                &montoCubierto,
-                                                                                &sugerencia);
+                        int okCercano = calcular_cambio_cercano_stock_con_rango(
+                            &cantidad, &monedas, &stock, min_cercano, max_cercano, &montoCubierto,
+                            &sugerencia);
 
                         /* if: comprueba okCercano antes de ejecutar esta rama. */
                         if (okCercano)
@@ -2769,12 +2834,12 @@ int app_console_run(void)
                                 }
                                 else
                                 {
-                                    imprimir_sugerencia_cercana(&cantidad, &montoCubierto, &monedas, &sugerencia, 1);
+                                    imprimir_sugerencia_cercana(&cantidad, &montoCubierto, &monedas,
+                                                                &sugerencia, 1);
                                     imprimir_resultado(&monedas, &sugerencia, &stock, 1);
-                                    registrar_historialf("Cambio cercano aceptado con stock | Moneda=%s | Solicitado=%s c | Cubierto=%s c",
-                                                         monedaClave,
-                                                         cantidad.digits,
-                                                         montoCubierto.digits);
+                                    registrar_historialf(
+                                        "Cambio cercano aceptado con stock | Moneda=%s | Solicitado=%s c | Cubierto=%s c",
+                                        monedaClave, cantidad.digits, montoCubierto.digits);
                                 }
                             }
                             else
@@ -2789,9 +2854,11 @@ int app_console_run(void)
                         {
                             /* if: comprueba usar_restriccion antes de ejecutar esta rama. */
                             if (usar_restriccion)
-                                printf("No existe cambio exacto para esa cantidad con el stock actual y la restriccion indicada.\n");
+                                printf(
+                                    "No existe cambio exacto para esa cantidad con el stock actual y la restriccion indicada.\n");
                             else
-                                printf("No existe cambio exacto para esa cantidad con el stock actual.\n");
+                                printf(
+                                    "No existe cambio exacto para esa cantidad con el stock actual.\n");
                         }
                     }
                 }

@@ -100,7 +100,7 @@ static void finish_rejected_request(int fd)
                           ((int64_t)now.tv_nsec - start.tv_nsec) / 1000000;
         if (elapsed >= 100)
             break;
-        struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
+        struct pollfd pfd = {.fd = fd, .events = POLLIN, .revents = 0};
         int ready = poll(&pfd, 1, (int)(100 - elapsed));
         if (ready <= 0 || (pfd.revents & (POLLERR | POLLNVAL)))
             break;
@@ -118,8 +118,8 @@ static void finish_rejected_request(int fd)
  * Use a wall-clock deadline, not only SO_RCVTIMEO (a trickling client could
  * reset an inactivity timeout indefinitely).
  */
-static int read_with_deadline(int fd, char *destination, size_t length,
-                              size_t *received, int deadline_ms)
+static int read_with_deadline(int fd, char *destination, size_t length, size_t *received,
+                              int deadline_ms)
 {
     struct timespec start;
     if (clock_gettime(CLOCK_MONOTONIC, &start) != 0)
@@ -134,7 +134,7 @@ static int read_with_deadline(int fd, char *destination, size_t length,
                           ((int64_t)now.tv_nsec - start.tv_nsec) / 1000000;
         if (elapsed >= deadline_ms)
             return -1;
-        struct pollfd client = { .fd = fd, .events = POLLIN, .revents = 0 };
+        struct pollfd client = {.fd = fd, .events = POLLIN, .revents = 0};
         int ready = poll(&client, 1, (int)(deadline_ms - elapsed));
         if (ready < 0 && errno == EINTR)
             continue;
@@ -147,7 +147,8 @@ static int read_with_deadline(int fd, char *destination, size_t length,
             return -1;
         total += (size_t)n;
     }
-    if (received) *received = total;
+    if (received)
+        *received = total;
     return 0;
 }
 
@@ -157,8 +158,7 @@ static int read_until_header_end(int fd, char *buf, size_t buflen, size_t *out_l
 {
     struct timespec start;
     size_t total = 0;
-    if (!buf || buflen < 5 || !out_len ||
-        clock_gettime(CLOCK_MONOTONIC, &start) != 0)
+    if (!buf || buflen < 5 || !out_len || clock_gettime(CLOCK_MONOTONIC, &start) != 0)
         return -1;
     while (total + 1 < buflen)
     {
@@ -169,7 +169,7 @@ static int read_until_header_end(int fd, char *buf, size_t buflen, size_t *out_l
                           ((int64_t)now.tv_nsec - start.tv_nsec) / 1000000;
         if (elapsed >= 5000)
             return -1;
-        struct pollfd client = { .fd = fd, .events = POLLIN, .revents = 0 };
+        struct pollfd client = {.fd = fd, .events = POLLIN, .revents = 0};
         int ready = poll(&client, 1, (int)(5000 - elapsed));
         if (ready < 0 && errno == EINTR)
             continue;
@@ -231,8 +231,8 @@ int run_http_server(const char *port)
     addr.sin_family = AF_INET;
     /* Local endpoint by default. Remote exposure requires explicit opt-in. */
     const char *bind_all = getenv("PROGVORAZ_HTTP_BIND_ALL");
-    addr.sin_addr.s_addr = htonl(bind_all && strcmp(bind_all, "1") == 0
-                                ? INADDR_ANY : INADDR_LOOPBACK);
+    addr.sin_addr.s_addr =
+        htonl(bind_all && strcmp(bind_all, "1") == 0 ? INADDR_ANY : INADDR_LOOPBACK);
     addr.sin_port = htons((uint16_t)portnum);
 
     /* if: comprueba bind(listen_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 antes de ejecutar esta rama. */
@@ -302,13 +302,15 @@ int run_http_server(const char *port)
         int framing = http_parse_request(header_buf, hdr_len, 8U * 1024U * 1024U, &request);
         if (framing)
         {
-            const char *reason = framing == 413 ? "Payload Too Large" :
-                                 framing == 411 ? "Length Required" : "Bad Request";
+            const char *reason = framing == 413   ? "Payload Too Large"
+                                 : framing == 411 ? "Length Required"
+                                                  : "Bad Request";
             char response[256];
-            int length = snprintf(response, sizeof(response),
-                "HTTP/1.1 %d %s\r\nContent-Length: 0\r\nConnection: close\r\n"
-                "X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n\r\n",
-                framing, reason);
+            int length =
+                snprintf(response, sizeof(response),
+                         "HTTP/1.1 %d %s\r\nContent-Length: 0\r\nConnection: close\r\n"
+                         "X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n\r\n",
+                         framing, reason);
             if (length > 0 && (size_t)length < sizeof(response))
                 write_socket_all(client, response, (size_t)length);
             finish_rejected_request(client);
@@ -343,13 +345,11 @@ int run_http_server(const char *port)
             }
             /* Defense in depth: never copy beyond advertised body length,
              * even if header parsing is later optimized to buffer the body. */
-            size_t in_buffer = body_in_buf < content_length
-                             ? body_in_buf : content_length;
+            size_t in_buffer = body_in_buf < content_length ? body_in_buf : content_length;
             if (in_buffer)
                 memcpy(body, body_start, in_buffer);
             size_t need = content_length - in_buffer;
-            if (need > 0 &&
-                read_with_deadline(client, body + in_buffer, need, NULL, 10000) < 0)
+            if (need > 0 && read_with_deadline(client, body + in_buffer, need, NULL, 10000) < 0)
             {
                 free(body);
                 close(client);
@@ -362,7 +362,8 @@ int run_http_server(const char *port)
         /* if: comprueba strcmp(method, "GET") == 0 && strcmp(path, "/health") == 0 antes de ejecutar esta rama. */
         if (strcmp(method, "GET") == 0 && strcmp(path, "/health") == 0)
         {
-            const char *resp = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nOK";
+            const char *resp =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nOK";
             write_socket_all(client, resp, strlen(resp));
             close(client);
             /* if: comprueba body antes de ejecutar esta rama. */
@@ -380,7 +381,8 @@ int run_http_server(const char *port)
             int temp_fd = mkstemp(tmpout);
             if (temp_fd < 0)
             {
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
                 free(body);
@@ -390,7 +392,8 @@ int run_http_server(const char *port)
             if (!export_stock_json(tmpout))
             {
                 remove(tmpout);
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
                 /* if: comprueba body antes de ejecutar esta rama. */
@@ -403,7 +406,8 @@ int run_http_server(const char *port)
             /* if: comprueba !f antes de ejecutar esta rama. */
             if (!f)
             {
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
                 /* if: comprueba body antes de ejecutar esta rama. */
@@ -415,9 +419,11 @@ int run_http_server(const char *port)
             long flen = ftell(f);
             fseek(f, 0, SEEK_SET);
             char *buf = NULL;
-            if (flen < 0 || (buf = malloc((size_t)flen + 1)) == NULL || fread(buf, 1, (size_t)flen, f) != (size_t)flen)
+            if (flen < 0 || (buf = malloc((size_t)flen + 1)) == NULL ||
+                fread(buf, 1, (size_t)flen, f) != (size_t)flen)
             {
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 free(buf);
                 fclose(f);
                 write_socket_all(client, resp, strlen(resp));
@@ -430,7 +436,10 @@ int run_http_server(const char *port)
             fclose(f);
 
             char hdr[256];
-            int hdrlen = snprintf(hdr, sizeof(hdr), "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %ld\r\n\r\n", flen);
+            int hdrlen = snprintf(
+                hdr, sizeof(hdr),
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %ld\r\n\r\n",
+                flen);
             write_socket_all(client, hdr, (size_t)hdrlen);
             write_socket_all(client, buf, (size_t)flen);
             free(buf);
@@ -463,7 +472,8 @@ int run_http_server(const char *port)
                     close(out_fd);
                     remove(out_template);
                 }
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
                 /* if: comprueba body antes de ejecutar esta rama. */
@@ -473,14 +483,16 @@ int run_http_server(const char *port)
             }
 
             /* if: comprueba content_length > 0 && body antes de ejecutar esta rama. */
-            int write_ok = content_length == 0 || (body && write_all(in_fd, body, content_length) == 0);
+            int write_ok =
+                content_length == 0 || (body && write_all(in_fd, body, content_length) == 0);
             close(in_fd);
             close(out_fd);
             if (!write_ok)
             {
                 remove(in_template);
                 remove(out_template);
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 close(client);
                 free(body);
@@ -490,7 +502,8 @@ int run_http_server(const char *port)
             /* if: comprueba !batch_process_file(in_template, out_template, NULL) antes de ejecutar esta rama. */
             if (!batch_process_file(in_template, out_template, NULL))
             {
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 remove(in_template);
                 remove(out_template);
@@ -505,7 +518,8 @@ int run_http_server(const char *port)
             /* if: comprueba !fout antes de ejecutar esta rama. */
             if (!fout)
             {
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 write_socket_all(client, resp, strlen(resp));
                 remove(in_template);
                 remove(out_template);
@@ -519,9 +533,11 @@ int run_http_server(const char *port)
             long flen = ftell(fout);
             fseek(fout, 0, SEEK_SET);
             char *buf = NULL;
-            if (flen < 0 || (buf = malloc((size_t)flen + 1)) == NULL || fread(buf, 1, (size_t)flen, fout) != (size_t)flen)
+            if (flen < 0 || (buf = malloc((size_t)flen + 1)) == NULL ||
+                fread(buf, 1, (size_t)flen, fout) != (size_t)flen)
             {
-                const char *resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                const char *resp =
+                    "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
                 free(buf);
                 fclose(fout);
                 remove(in_template);
@@ -536,7 +552,9 @@ int run_http_server(const char *port)
             fclose(fout);
 
             char hdr[256];
-            int hdrlen = snprintf(hdr, sizeof(hdr), "HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nContent-Length: %ld\r\n\r\n", flen);
+            int hdrlen = snprintf(
+                hdr, sizeof(hdr),
+                "HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nContent-Length: %ld\r\n\r\n", flen);
             write_socket_all(client, hdr, (size_t)hdrlen);
             write_socket_all(client, buf, (size_t)flen);
             free(buf);

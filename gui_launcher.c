@@ -47,8 +47,8 @@ static int launch_exec_nonblocking(const char *exec_path)
     snprintf(cmdline, sizeof(cmdline), "\"%s\"", exec_path);
     /* if: comprueba !CreateProcessA(NULL, cmdline, NULL, NULL, FALSE, DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, NULL, NULL, &startup_info, &process_info) antes de ejecutar esta rama. */
     if (!CreateProcessA(NULL, cmdline, NULL, NULL, FALSE,
-                        DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
-                        NULL, NULL, &startup_info, &process_info))
+                        DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, NULL, NULL, &startup_info,
+                        &process_info))
         return 0;
 
     CloseHandle(process_info.hThread);
@@ -68,7 +68,9 @@ int progvoraz_launch_gui_nonblocking(void)
 #ifdef _WIN32
     const char *gui_execs[] = {"progvoraz_gui.exe", ".\\progvoraz_gui.exe"};
 #elif defined(__APPLE__)
-    const char *gui_execs[] = {"./progvoraz_gui", "progvoraz_gui", "./progvoraz_gui_swift", "progvoraz_gui_swift", "./progvoraz_gui_portable", "progvoraz_gui_portable"};
+    const char *gui_execs[] = {"./progvoraz_gui",          "progvoraz_gui",
+                               "./progvoraz_gui_swift",    "progvoraz_gui_swift",
+                               "./progvoraz_gui_portable", "progvoraz_gui_portable"};
 #else
     const char *gui_execs[] = {"./progvoraz_gui", "progvoraz_gui", "/app/progvoraz_gui"};
 #endif

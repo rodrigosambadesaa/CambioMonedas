@@ -85,7 +85,8 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
         return 0;
 
     /* if: comprueba strcmp(normalized, "eur") == 0 || strcmp(normalized, "euro") == 0 ||... antes de ejecutar esta rama. */
-    if (strcmp(normalized, "eur") == 0 || strcmp(normalized, "euro") == 0 || strcmp(normalized, "euros") == 0)
+    if (strcmp(normalized, "eur") == 0 || strcmp(normalized, "euro") == 0 ||
+        strcmp(normalized, "euros") == 0)
         strncpy(output, "EUR", output_size);
     /* if: comprueba strcmp(normalized, "usd") == 0 || strcmp(normalized, "us") == 0 || antes de continuar con esta alternativa. */
     else if (strcmp(normalized, "usd") == 0 || strcmp(normalized, "us") == 0 ||
@@ -93,7 +94,8 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
              strcmp(normalized, "dollar") == 0 || strcmp(normalized, "dollars") == 0)
         strncpy(output, "USD", output_size);
     /* if: comprueba strcmp(normalized, "jpy") == 0 || strcmp(normalized, "yen") == 0 || s... antes de continuar con esta alternativa. */
-    else if (strcmp(normalized, "jpy") == 0 || strcmp(normalized, "yen") == 0 || strcmp(normalized, "yenes") == 0)
+    else if (strcmp(normalized, "jpy") == 0 || strcmp(normalized, "yen") == 0 ||
+             strcmp(normalized, "yenes") == 0)
         strncpy(output, "JPY", output_size);
     /* if: comprueba strcmp(normalized, "gbp") == 0 || strcmp(normalized, "libra") == 0 || antes de continuar con esta alternativa. */
     else if (strcmp(normalized, "gbp") == 0 || strcmp(normalized, "libra") == 0 ||
@@ -121,8 +123,7 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
              strcmp(normalized, "pesos_mexicanos") == 0)
         strncpy(output, "MXN", output_size);
     /* if: comprueba strlen(normalized) == 3 antes de continuar con esta alternativa. */
-    else if (strlen(normalized) == 3 &&
-             strspn(normalized, "abcdefghijklmnopqrstuvwxyz") == 3)
+    else if (strlen(normalized) == 3 && strspn(normalized, "abcdefghijklmnopqrstuvwxyz") == 3)
     {
         output[0] = (char)toupper((unsigned char)normalized[0]);
         output[1] = (char)toupper((unsigned char)normalized[1]);
@@ -137,7 +138,6 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
     output[output_size - 1] = '\0';
     return 1;
 }
-
 
 /*
  * Lightweight HTTP client to fetch exchange rates.
@@ -155,17 +155,20 @@ static int currency_to_iso_code(const char *input, char *output, size_t output_s
  * Only plain ASCII strings and JSON numbers are supported, as in C++.
  */
 #define RATE_DOCUMENT_MAX 16384
-typedef struct {
+typedef struct
+{
     const char *begin;
     size_t length;
 } RateSpan;
 
-typedef struct {
+typedef struct
+{
     RateSpan key, value;
     int quoted;
 } RateField;
 
-typedef struct {
+typedef struct
+{
     const char *cursor, *end;
 } RateParser;
 
@@ -177,8 +180,7 @@ static int rate_digit(char c)
 static void rate_space(RateParser *p)
 {
     while (p->cursor < p->end &&
-           (*p->cursor == ' ' || *p->cursor == '\t' ||
-            *p->cursor == '\r' || *p->cursor == '\n'))
+           (*p->cursor == ' ' || *p->cursor == '\t' || *p->cursor == '\r' || *p->cursor == '\n'))
         ++p->cursor;
 }
 
@@ -249,8 +251,7 @@ static int rate_number(RateParser *p, RateSpan *span)
 
 static int rate_span_equals(RateSpan span, const char *text)
 {
-    return span.length == strlen(text) &&
-           memcmp(span.begin, text, span.length) == 0;
+    return span.length == strlen(text) && memcmp(span.begin, text, span.length) == 0;
 }
 
 static int rate_compare_keys(const void *left, const void *right)
@@ -263,8 +264,8 @@ static int rate_compare_keys(const void *left, const void *right)
     return (a->key.length > b->key.length) - (a->key.length < b->key.length);
 }
 
-static int rate_parse_object(const char *json, size_t length,
-                             RateField **fields_out, size_t *count_out)
+static int rate_parse_object(const char *json, size_t length, RateField **fields_out,
+                             size_t *count_out)
 {
     if (!json || !length || length > RATE_DOCUMENT_MAX)
         return 0;
@@ -282,8 +283,7 @@ static int rate_parse_object(const char *json, size_t length,
     {
         for (;;)
         {
-            if (count == capacity ||
-                !rate_string(&p, &fields[count].key) || !rate_take(&p, ':'))
+            if (count == capacity || !rate_string(&p, &fields[count].key) || !rate_take(&p, ':'))
                 goto invalid;
             rate_space(&p);
             if (p.cursor < p.end && *p.cursor == '"')
@@ -319,8 +319,7 @@ invalid:
     return 0;
 }
 
-static const RateField *rate_find(const RateField *fields, size_t count,
-                                  const char *name)
+static const RateField *rate_find(const RateField *fields, size_t count, const char *name)
 {
     for (size_t i = 0; i < count; ++i)
         if (rate_span_equals(fields[i].key, name))
@@ -328,11 +327,10 @@ static const RateField *rate_find(const RateField *fields, size_t count,
     return NULL;
 }
 
-static int rate_copy_decimal(const RateField *field, int exponent_allowed,
-                              char *output, size_t capacity)
+static int rate_copy_decimal(const RateField *field, int exponent_allowed, char *output,
+                             size_t capacity)
 {
-    if (!field || field->quoted || !output || !capacity ||
-        field->value.length >= capacity ||
+    if (!field || field->quoted || !output || !capacity || field->value.length >= capacity ||
         field->value.length > (exponent_allowed ? 128u : 120u))
         return 0;
     char candidate[129];
@@ -349,8 +347,7 @@ static int rate_copy_decimal(const RateField *field, int exponent_allowed,
     return 1;
 }
 
-int parse_reference_rate_json(const char *json, size_t length,
-                              const char *from, const char *to,
+int parse_reference_rate_json(const char *json, size_t length, const char *from, const char *to,
                               char *output, size_t capacity)
 {
     RateField *fields = NULL;
@@ -361,8 +358,7 @@ int parse_reference_rate_json(const char *json, size_t length,
     const RateField *quote = rate_find(fields, count, "quote");
     const RateField *rate = rate_find(fields, count, "rate");
     int ok = base && quote && base->quoted && quote->quoted &&
-             rate_span_equals(base->value, from) &&
-             rate_span_equals(quote->value, to) &&
+             rate_span_equals(base->value, from) && rate_span_equals(quote->value, to) &&
              rate_copy_decimal(rate, 1, output, capacity);
     free(fields);
     return ok;
@@ -382,8 +378,10 @@ static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata)
 {
     size_t realsize = size * nmemb;
     struct memchunk *m = (struct memchunk *)userdata;
-    if (size && realsize / size != nmemb) return 0;
-    if (realsize > 16384 || m->size > 16384 - realsize) return 0;
+    if (size && realsize / size != nmemb)
+        return 0;
+    if (realsize > 16384 || m->size > 16384 - realsize)
+        return 0;
     char *tmp = realloc(m->data, m->size + realsize + 1);
     /* if: comprueba !tmp antes de ejecutar esta rama. */
     if (!tmp)
@@ -396,8 +394,8 @@ static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata)
 }
 
 /* funcion fetch_exchange_rate: contiene la logica principal de esta operacion. */
-static int fetch_remote_decimal_rate(const char *from_code, const char *to_code,
-                                     char *text_out, size_t output_size)
+static int fetch_remote_decimal_rate(const char *from_code, const char *to_code, char *text_out,
+                                     size_t output_size)
 {
     CURL *curl = curl_easy_init();
     /* if: comprueba !curl antes de ejecutar esta rama. */
@@ -428,8 +426,8 @@ static int fetch_remote_decimal_rate(const char *from_code, const char *to_code,
         return 0;
     }
 
-    int verified = parse_reference_rate_json(chunk.data, chunk.size, from_code, to_code,
-                                             text_out, output_size);
+    int verified = parse_reference_rate_json(chunk.data, chunk.size, from_code, to_code, text_out,
+                                             output_size);
 
     curl_easy_cleanup(curl);
     free(chunk.data);
@@ -442,10 +440,8 @@ static int fetch_remote_decimal_rate(const char *from_code, const char *to_code,
 
 #endif
 
-
 /* The test-rate path preserves decimal digits instead of traversing a double. */
-static int stub_decimal_text(const char *from, const char *to,
-                             char *output, size_t capacity)
+static int stub_decimal_text(const char *from, const char *to, char *output, size_t capacity)
 {
     char key[32], content[RATE_DOCUMENT_MAX + 1];
     FILE *input = fopen("rates_stub.json", "rb");
@@ -469,16 +465,17 @@ static int stub_decimal_text(const char *from, const char *to,
     return ok;
 }
 
-int fetch_exchange_rate_decimal(const char *from, const char *to,
-                                char *text_out, size_t output_size)
+int fetch_exchange_rate_decimal(const char *from, const char *to, char *text_out,
+                                size_t output_size)
 {
     char source[8], destination[8];
-    if (!text_out || output_size == 0 ||
-        !currency_to_iso_code(from, source, sizeof(source)) ||
+    if (!text_out || output_size == 0 || !currency_to_iso_code(from, source, sizeof(source)) ||
         !currency_to_iso_code(to, destination, sizeof(destination)))
         return 0;
-    if (strcmp(source, destination) == 0) {
-        if (output_size < 2) return 0;
+    if (strcmp(source, destination) == 0)
+    {
+        if (output_size < 2)
+            return 0;
         memcpy(text_out, "1", 2);
         return 1;
     }
@@ -507,8 +504,7 @@ int fetch_exchange_rate(const char *from, const char *to, double *rate_out)
     return 1;
 }
 
-int convert_cents_decimal(const char *amount_cents, const char *decimal_rate,
-                          BigInt *out)
+int convert_cents_decimal(const char *amount_cents, const char *decimal_rate, BigInt *out)
 {
     char numerator_text[384], denominator_text[384];
     size_t length = 0;
@@ -526,28 +522,43 @@ int convert_cents_decimal(const char *amount_cents, const char *decimal_rate,
     /* Enforce JSON number grammar before rational conversion, including
        complete fractional and exponent digits. */
     size_t rate_len = strlen(decimal_rate);
-    if (rate_len > 128 || !rate_digit(*decimal_rate)) return 0;
+    if (rate_len > 128 || !rate_digit(*decimal_rate))
+        return 0;
     RateParser parser = {decimal_rate, decimal_rate + rate_len};
     RateSpan numeric;
-    if (!rate_number(&parser, &numeric) || parser.cursor != parser.end) return 0;
+    if (!rate_number(&parser, &numeric) || parser.cursor != parser.end)
+        return 0;
 
     /* Decimal numerator / power-of-ten denominator; round half up exactly. */
-    while (*p && *p != 'e' && *p != 'E') {
-        if (*p == '.' && !dot) { dot = 1; ++p; continue; }
-        if (!isdigit((unsigned char)*p) || length >= 120) return 0;
+    while (*p && *p != 'e' && *p != 'E')
+    {
+        if (*p == '.' && !dot)
+        {
+            dot = 1;
+            ++p;
+            continue;
+        }
+        if (!isdigit((unsigned char)*p) || length >= 120)
+            return 0;
         numerator_text[length++] = *p++;
-        if (dot) ++fractional;
+        if (dot)
+            ++fractional;
         have_digit = 1;
     }
-    if (!have_digit) return 0;
-    if (*p) {
+    if (!have_digit)
+        return 0;
+    if (*p)
+    {
         char *end = NULL;
         exponent = strtol(p + 1, &end, 10);
-        if (end == p + 1 || *end || exponent < -200 || exponent > 200) return 0;
+        if (end == p + 1 || *end || exponent < -200 || exponent > 200)
+            return 0;
     }
     long scale = fractional - exponent;
-    if (scale < -200 || scale > 200) return 0;
-    if (scale < 0) {
+    if (scale < -200 || scale > 200)
+        return 0;
+    if (scale < 0)
+    {
         for (long i = 0; i < -scale; ++i)
             numerator_text[length++] = '0';
         scale = 0;
@@ -558,19 +569,21 @@ int convert_cents_decimal(const char *amount_cents, const char *decimal_rate,
         denominator_text[i + 1] = '0';
     denominator_text[scale + 1] = '\0';
 
-    if (!bigint_init(&amount, amount_cents) ||
-        !bigint_init(&numerator, numerator_text) ||
-        !bigint_init(&denominator, denominator_text) ||
-        bigint_is_zero(&numerator) ||
+    if (!bigint_init(&amount, amount_cents) || !bigint_init(&numerator, numerator_text) ||
+        !bigint_init(&denominator, denominator_text) || bigint_is_zero(&numerator) ||
         !bigint_init(&two, "2") || !bigint_init(&one, "1") ||
         !bigint_multiply(&amount, &numerator, &product) ||
         !bigint_divmod(&product, &denominator, &quotient, &remainder) ||
         !bigint_multiply(&remainder, &two, &twice))
         goto cleanup;
-    if (bigint_compare(&twice, &denominator) >= 0) {
-        if (!bigint_add(&quotient, &one, &rounded)) goto cleanup;
+    if (bigint_compare(&twice, &denominator) >= 0)
+    {
+        if (!bigint_add(&quotient, &one, &rounded))
+            goto cleanup;
         ok = bigint_set(out, &rounded);
-    } else {
+    }
+    else
+    {
         ok = bigint_set(out, &quotient);
     }
 

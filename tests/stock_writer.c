@@ -8,12 +8,13 @@
  */
 int main(int argc, char **argv)
 {
-    if (argc != 3 && argc != 4) return 2;
+    if (argc != 3 && argc != 4)
+        return 2;
     BigIntArray stock = {0};
     BigInt amount = {0};
     int ok = 0;
-    if (!cargar_stock_moneda(argv[1], &stock) ||
-        !bigint_init(&amount, argv[2])) goto cleanup;
+    if (!cargar_stock_moneda(argv[1], &stock) || !bigint_init(&amount, argv[2]))
+        goto cleanup;
     if (argc == 4 && strcmp(argv[3], "--increment") == 0)
     {
         ok = ajustar_stock_moneda_transaccional(argv[1], 0, &amount, 1, &stock);
@@ -31,8 +32,13 @@ int main(int argc, char **argv)
         {
             ok = 1;
             for (size_t i = 0; i < counts.len; ++i)
-                if (!bigint_array_set(&counts, i, &amount)) { ok = 0; break; }
-            if (ok) ok = ajustar_stock_lote_transaccional(argv[1], &counts, 1, &stock);
+                if (!bigint_array_set(&counts, i, &amount))
+                {
+                    ok = 0;
+                    break;
+                }
+            if (ok)
+                ok = ajustar_stock_lote_transaccional(argv[1], &counts, 1, &stock);
         }
         bigint_array_free(&counts);
         goto cleanup;
@@ -40,8 +46,7 @@ int main(int argc, char **argv)
     if (argc == 4 && strcmp(argv[3], "--consume") == 0)
     {
         BigIntArray counts = {0};
-        if (bigint_array_create(&counts, stock.len) &&
-            bigint_array_set(&counts, 0, &amount))
+        if (bigint_array_create(&counts, stock.len) && bigint_array_set(&counts, 0, &amount))
             ok = consumir_stock_moneda_transaccional(argv[1], &counts, &stock);
         bigint_array_free(&counts);
         goto cleanup;
@@ -52,8 +57,7 @@ int main(int argc, char **argv)
         BigInt five = {0}, total = {0};
         if (stock.len == 3 && bigint_array_create(&received, 3) &&
             bigint_array_create(&returned, 3) && bigint_init(&five, "5") &&
-            bigint_multiply(&amount, &five, &total) &&
-            bigint_array_set(&received, 0, &amount) &&
+            bigint_multiply(&amount, &five, &total) && bigint_array_set(&received, 0, &amount) &&
             bigint_array_set(&returned, 2, &total))
             ok = intercambiar_stock_moneda_transaccional(argv[1], &received, &returned, &stock);
         bigint_free(&five);
@@ -63,7 +67,8 @@ int main(int argc, char **argv)
         goto cleanup;
     }
     for (size_t i = 0; i < stock.len; ++i)
-        if (!bigint_array_set(&stock, i, &amount)) goto cleanup;
+        if (!bigint_array_set(&stock, i, &amount))
+            goto cleanup;
 
     if (argc == 4 && strcmp(argv[3], "--short") == 0)
     {
