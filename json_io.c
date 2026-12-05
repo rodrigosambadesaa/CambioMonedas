@@ -81,7 +81,8 @@ int export_stock_json(const char *rutaJson)
         BigIntArray denom = {0};
         BigIntArray stock = {0};
         /* if: comprueba !cargar_denominaciones_moneda(claves[i], &denom) || !cargar_stock_mon... antes de ejecutar esta rama. */
-        if (!cargar_denominaciones_moneda(claves[i], &denom) || !cargar_stock_moneda(claves[i], &stock))
+        if (!cargar_denominaciones_moneda(claves[i], &denom) ||
+            !cargar_stock_moneda(claves[i], &stock))
         {
             bigint_array_free(&denom);
             bigint_array_free(&stock);
@@ -90,15 +91,16 @@ int export_stock_json(const char *rutaJson)
 
         /* Filtrar entradas inconsistentes antes de escribir un objeto JSON. */
         if (!validar_vectores_moneda(&denom, &stock) ||
-            strspn(claves[i], "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") != strlen(claves[i]))
+            strspn(claves[i], "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") !=
+                strlen(claves[i]))
         {
             bigint_array_free(&denom);
             bigint_array_free(&stock);
             continue;
         }
 
-        fprintf(fp, "%s    {\"nombre\": \"%s\", \"denominaciones\": [",
-                emitted ? ",\n" : "", claves[i]);
+        fprintf(fp, "%s    {\"nombre\": \"%s\", \"denominaciones\": [", emitted ? ",\n" : "",
+                claves[i]);
         /* for: itera segun size_t j = 0; j < denom.len; j++ para recorrer el bloque. */
         for (size_t j = 0; j < denom.len; j++)
         {

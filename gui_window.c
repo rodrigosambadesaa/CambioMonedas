@@ -110,9 +110,9 @@ static void registrar_historial(const char *mensaje)
         /* if: comprueba tm_info antes de ejecutar esta rama. */
         if (tm_info)
         {
-            fprintf(fp, "[%04d-%02d-%02d %02d:%02d:%02d] %s\n",
-                    tm_info->tm_year + 1900, tm_info->tm_mon + 1, tm_info->tm_mday,
-                    tm_info->tm_hour, tm_info->tm_min, tm_info->tm_sec, mensaje);
+            fprintf(fp, "[%04d-%02d-%02d %02d:%02d:%02d] %s\n", tm_info->tm_year + 1900,
+                    tm_info->tm_mon + 1, tm_info->tm_mday, tm_info->tm_hour, tm_info->tm_min,
+                    tm_info->tm_sec, mensaje);
         }
         fclose(fp);
     }
@@ -259,11 +259,13 @@ static void ejecutar_operacion_global_gui(const char *accion)
         if (crear_snapshot_stock("stock_snapshot.txt"))
         {
             registrar_historial("Snapshot de stock creado (windows)");
-            mostrar_info(TR("Snapshot", "Snapshot"), TR("Snapshot creado: stock_snapshot.txt", "Snapshot created: stock_snapshot.txt"));
+            mostrar_info(TR("Snapshot", "Snapshot"), TR("Snapshot creado: stock_snapshot.txt",
+                                                        "Snapshot created: stock_snapshot.txt"));
         }
         else
         {
-            mostrar_error(TR("Snapshot", "Snapshot"), TR("No se pudo crear snapshot de stock.", "Could not create the stock snapshot."));
+            mostrar_error(TR("Snapshot", "Snapshot"), TR("No se pudo crear snapshot de stock.",
+                                                         "Could not create the stock snapshot."));
         }
         return;
     }
@@ -278,11 +280,14 @@ static void ejecutar_operacion_global_gui(const char *accion)
             /* if: comprueba g_monedaActiva >= 0 antes de ejecutar esta rama. */
             if (g_monedaActiva >= 0)
                 cargar_moneda_seleccionada();
-            mostrar_info(TR("Restaurar", "Restore"), TR("Stock restaurado desde stock_snapshot.txt", "Stock restored from stock_snapshot.txt"));
+            mostrar_info(TR("Restaurar", "Restore"), TR("Stock restaurado desde stock_snapshot.txt",
+                                                        "Stock restored from stock_snapshot.txt"));
         }
         else
         {
-            mostrar_error(TR("Restaurar", "Restore"), TR("No se pudo restaurar stock desde snapshot.", "Could not restore stock from snapshot."));
+            mostrar_error(TR("Restaurar", "Restore"),
+                          TR("No se pudo restaurar stock desde snapshot.",
+                             "Could not restore stock from snapshot."));
         }
         return;
     }
@@ -294,11 +299,13 @@ static void ejecutar_operacion_global_gui(const char *accion)
         if (exportar_reporte_global("reporte_global.txt"))
         {
             registrar_historial("Reporte global exportado (windows)");
-            mostrar_info(TR("Reporte", "Report"), TR("Reporte generado: reporte_global.txt", "Report generated: reporte_global.txt"));
+            mostrar_info(TR("Reporte", "Report"), TR("Reporte generado: reporte_global.txt",
+                                                     "Report generated: reporte_global.txt"));
         }
         else
         {
-            mostrar_error(TR("Reporte", "Report"), TR("No se pudo generar reporte global.", "Could not generate the global report."));
+            mostrar_error(TR("Reporte", "Report"), TR("No se pudo generar reporte global.",
+                                                      "Could not generate the global report."));
         }
         return;
     }
@@ -310,11 +317,13 @@ static void ejecutar_operacion_global_gui(const char *accion)
         if (export_stock_json("stock_out.json"))
         {
             registrar_historial("Stock exportado a JSON (windows)");
-            mostrar_info("JSON", TR("Stock exportado: stock_out.json", "Stock exported: stock_out.json"));
+            mostrar_info("JSON",
+                         TR("Stock exportado: stock_out.json", "Stock exported: stock_out.json"));
         }
         else
         {
-            mostrar_error("JSON", TR("No se pudo exportar stock_out.json.", "Could not export stock_out.json."));
+            mostrar_error("JSON", TR("No se pudo exportar stock_out.json.",
+                                     "Could not export stock_out.json."));
         }
     }
 }
@@ -333,8 +342,10 @@ static void configurar_modo_stock(int limitado)
 {
     g_modo_stock_limitado = limitado ? 1 : 0;
 
-    SendMessageA(g_radioLimitado, BM_SETCHECK, g_modo_stock_limitado ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageA(g_radioIlimitado, BM_SETCHECK, g_modo_stock_limitado ? BST_UNCHECKED : BST_CHECKED, 0);
+    SendMessageA(g_radioLimitado, BM_SETCHECK, g_modo_stock_limitado ? BST_CHECKED : BST_UNCHECKED,
+                 0);
+    SendMessageA(g_radioIlimitado, BM_SETCHECK, g_modo_stock_limitado ? BST_UNCHECKED : BST_CHECKED,
+                 0);
 
     EnableWindow(g_comboDenom, g_modo_stock_limitado);
     EnableWindow(g_editCantidad, g_modo_stock_limitado);
@@ -553,9 +564,11 @@ static void refrescar_lista_stock(void)
     {
         /* if: comprueba g_modo_stock_limitado && g_stock.items != NULL && i < g_stock.len antes de ejecutar esta rama. */
         if (g_modo_stock_limitado && g_stock.items != NULL && i < g_stock.len)
-            snprintf(linea, sizeof(linea), "Denom %s c -> stock %s", g_denom.items[i].digits, g_stock.items[i].digits);
+            snprintf(linea, sizeof(linea), "Denom %s c -> stock %s", g_denom.items[i].digits,
+                     g_stock.items[i].digits);
         else
-            snprintf(linea, sizeof(linea), "Denom %s c -> stock ilimitado", g_denom.items[i].digits);
+            snprintf(linea, sizeof(linea), "Denom %s c -> stock ilimitado",
+                     g_denom.items[i].digits);
 
         /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
@@ -781,7 +794,8 @@ static int calcular_y_mostrar_cambio(void)
     {
         /* if: comprueba tiene_limite antes de ejecutar esta rama. */
         if (tiene_limite)
-            ok = calcular_cambio_optimo_stock_con_rango(&monto, &g_denom, &g_stock, min_monedas, max_monedas, &solucion);
+            ok = calcular_cambio_optimo_stock_con_rango(&monto, &g_denom, &g_stock, min_monedas,
+                                                        max_monedas, &solucion);
         else
             ok = calcular_cambio_optimo_stock(&monto, &g_denom, &g_stock, &solucion);
     }
@@ -789,7 +803,8 @@ static int calcular_y_mostrar_cambio(void)
     {
         /* if: comprueba tiene_limite antes de ejecutar esta rama. */
         if (tiene_limite)
-            ok = calcular_cambio_optimo_con_rango(&monto, &g_denom, min_monedas, max_monedas, &solucion);
+            ok = calcular_cambio_optimo_con_rango(&monto, &g_denom, min_monedas, max_monedas,
+                                                  &solucion);
         else
             ok = calcular_cambio_optimo(&monto, &g_denom, &solucion);
     }
@@ -805,29 +820,37 @@ static int calcular_y_mostrar_cambio(void)
 
         /* if: comprueba tiene_limite antes de ejecutar esta rama. */
         if (tiene_limite)
-            ok_cercano = g_modo_stock_limitado
-                             ? calcular_cambio_cercano_stock_con_rango(&monto, &g_denom, &g_stock, min_monedas, max_monedas, &monto_cubierto, &sugerencia)
-                             : calcular_cambio_cercano_con_rango(&monto, &g_denom, min_monedas, max_monedas, &monto_cubierto, &sugerencia);
+            ok_cercano =
+                g_modo_stock_limitado
+                    ? calcular_cambio_cercano_stock_con_rango(&monto, &g_denom, &g_stock,
+                                                              min_monedas, max_monedas,
+                                                              &monto_cubierto, &sugerencia)
+                    : calcular_cambio_cercano_con_rango(&monto, &g_denom, min_monedas, max_monedas,
+                                                        &monto_cubierto, &sugerencia);
         else
             ok_cercano = g_modo_stock_limitado
-                             ? calcular_cambio_cercano_stock_con_rango(&monto, &g_denom, &g_stock, 0, (size_t)-1, &monto_cubierto, &sugerencia)
-                             : calcular_cambio_cercano_con_rango(&monto, &g_denom, 0, (size_t)-1, &monto_cubierto, &sugerencia);
+                             ? calcular_cambio_cercano_stock_con_rango(&monto, &g_denom, &g_stock,
+                                                                       0, (size_t)-1,
+                                                                       &monto_cubierto, &sugerencia)
+                             : calcular_cambio_cercano_con_rango(&monto, &g_denom, 0, (size_t)-1,
+                                                                 &monto_cubierto, &sugerencia);
 
-        SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM) "No existe devolucion exacta con los parametros actuales.");
+        SendMessageA(g_listResultado, LB_ADDSTRING, 0,
+                     (LPARAM) "No existe devolucion exacta con los parametros actuales.");
 
         /* if: comprueba ok_cercano && bigint_subtract(&monto, &monto_cubierto, &faltante) antes de ejecutar esta rama. */
         if (ok_cercano && bigint_subtract(&monto, &monto_cubierto, &faltante))
         {
-            snprintf(linea, sizeof(linea), "Sugerencia cercana: %s c (faltan %s c)", monto_cubierto.digits, faltante.digits);
+            snprintf(linea, sizeof(linea), "Sugerencia cercana: %s c (faltan %s c)",
+                     monto_cubierto.digits, faltante.digits);
             /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
             if ((int)strlen(linea) > max_chars)
                 max_chars = (int)strlen(linea);
             SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
 
-            respuesta = MessageBoxA(NULL,
-                                    "No existe devolucion exacta.\nDeseas aceptar la sugerencia cercana?",
-                                    "Sugerencia cercana",
-                                    MB_ICONQUESTION | MB_YESNO);
+            respuesta = MessageBoxA(
+                NULL, "No existe devolucion exacta.\nDeseas aceptar la sugerencia cercana?",
+                "Sugerencia cercana", MB_ICONQUESTION | MB_YESNO);
 
             /* if: comprueba respuesta == IDYES antes de ejecutar esta rama. */
             if (respuesta == IDYES)
@@ -835,9 +858,10 @@ static int calcular_y_mostrar_cambio(void)
                 /* if: comprueba g_modo_stock_limitado antes de ejecutar esta rama. */
                 if (g_modo_stock_limitado)
                 {
-                    if (!consumir_stock_moneda_transaccional(g_monedas[g_monedaActiva],
-                                                              &sugerencia, &g_stock))
-                        mostrar_error("Cambio", "Stock insuficiente o modificado: sugerencia no aplicada.");
+                    if (!consumir_stock_moneda_transaccional(g_monedas[g_monedaActiva], &sugerencia,
+                                                             &g_stock))
+                        mostrar_error("Cambio",
+                                      "Stock insuficiente o modificado: sugerencia no aplicada.");
                     else
                     {
                         refrescar_lista_stock();
@@ -851,7 +875,8 @@ static int calcular_y_mostrar_cambio(void)
             }
             else
             {
-                SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM) "Operacion cancelada: no se aplico cambio.");
+                SendMessageA(g_listResultado, LB_ADDSTRING, 0,
+                             (LPARAM) "Operacion cancelada: no se aplico cambio.");
             }
 
             /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
@@ -861,7 +886,8 @@ static int calcular_y_mostrar_cambio(void)
                 if (bigint_is_zero(&sugerencia.items[i]))
                     continue;
 
-                snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits, sugerencia.items[i].digits);
+                snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
+                         sugerencia.items[i].digits);
                 /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
                 if ((int)strlen(linea) > max_chars)
                     max_chars = (int)strlen(linea);
@@ -870,7 +896,8 @@ static int calcular_y_mostrar_cambio(void)
 
             /* if: comprueba g_modo_stock_limitado && respuesta != IDYES antes de ejecutar esta rama. */
             if (g_modo_stock_limitado && respuesta != IDYES)
-                SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM) "Nota: la sugerencia cercana no se aplico al stock.");
+                SendMessageA(g_listResultado, LB_ADDSTRING, 0,
+                             (LPARAM) "Nota: la sugerencia cercana no se aplico al stock.");
         }
 
         bigint_free(&faltante);
@@ -889,7 +916,8 @@ static int calcular_y_mostrar_cambio(void)
         if (bigint_is_zero(&solucion.items[i]))
             continue;
 
-        snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits, solucion.items[i].digits);
+        snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
+                 solucion.items[i].digits);
         /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
             max_chars = (int)strlen(linea);
@@ -901,7 +929,8 @@ static int calcular_y_mostrar_cambio(void)
     /* if: comprueba !hay_items antes de ejecutar esta rama. */
     if (!hay_items)
     {
-        SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM) "No se requieren monedas para devolver 0.");
+        SendMessageA(g_listResultado, LB_ADDSTRING, 0,
+                     (LPARAM) "No se requieren monedas para devolver 0.");
         /* if: comprueba (int)strlen("No se requieren monedas para devolver 0.") > max_chars antes de ejecutar esta rama. */
         if ((int)strlen("No se requieren monedas para devolver 0.") > max_chars)
             max_chars = (int)strlen("No se requieren monedas para devolver 0.");
@@ -998,7 +1027,8 @@ static int aplicar_cambio_stock(int esSuma)
     /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
     {
-        mostrar_error("Administrador", "El panel administrador solo aplica en modo stock limitado.");
+        mostrar_error("Administrador",
+                      "El panel administrador solo aplica en modo stock limitado.");
         return 0;
     }
 
@@ -1028,8 +1058,8 @@ static int aplicar_cambio_stock(int esSuma)
         return 0;
     }
 
-    if (!ajustar_stock_moneda_transaccional(g_monedas[g_monedaActiva],
-                                              (size_t)idxDenom, &delta, esSuma, &g_stock))
+    if (!ajustar_stock_moneda_transaccional(g_monedas[g_monedaActiva], (size_t)idxDenom, &delta,
+                                            esSuma, &g_stock))
     {
         bigint_free(&delta);
         mostrar_error("Administrador", "Stock insuficiente o error de escritura.");
@@ -1039,12 +1069,11 @@ static int aplicar_cambio_stock(int esSuma)
     SetWindowTextA(g_editCantidad, "");
     refrescar_lista_stock();
     registrar_historialf("Admin %s (windows) | Moneda=%s | Denom=%s c | Cantidad=%s",
-                         esSuma ? "ANADIR" : "QUITAR",
-                         g_monedas[g_monedaActiva],
-                         g_denom.items[idxDenom].digits,
-                         delta.digits);
+                         esSuma ? "ANADIR" : "QUITAR", g_monedas[g_monedaActiva],
+                         g_denom.items[idxDenom].digits, delta.digits);
     bigint_free(&delta);
-    mostrar_info("Administrador", esSuma ? "Stock actualizado (suma)." : "Stock actualizado (resta).");
+    mostrar_info("Administrador",
+                 esSuma ? "Stock actualizado (suma)." : "Stock actualizado (resta).");
     return 1;
 }
 
@@ -1057,7 +1086,8 @@ static int aplicar_cambio_stock_lote(int esSuma)
     /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
     {
-        mostrar_error("Administrador", "El panel administrador solo aplica en modo stock limitado.");
+        mostrar_error("Administrador",
+                      "El panel administrador solo aplica en modo stock limitado.");
         return 0;
     }
 
@@ -1071,7 +1101,9 @@ static int aplicar_cambio_stock_lote(int esSuma)
     /* if: comprueba !leer_cantidades_lote(&deltas) antes de ejecutar esta rama. */
     if (!leer_cantidades_lote(&deltas))
     {
-        mostrar_error("Administrador", "Lote invalido. Introduce exactamente una cantidad por denominacion (linea por linea).");
+        mostrar_error(
+            "Administrador",
+            "Lote invalido. Introduce exactamente una cantidad por denominacion (linea por linea).");
         return 0;
     }
 
@@ -1085,16 +1117,17 @@ static int aplicar_cambio_stock_lote(int esSuma)
     bigint_array_free(&deltas);
 
     refrescar_lista_stock();
-    registrar_historialf("Admin lote %s (windows) | Moneda=%s",
-                         esSuma ? "ANADIR" : "QUITAR",
+    registrar_historialf("Admin lote %s (windows) | Moneda=%s", esSuma ? "ANADIR" : "QUITAR",
                          g_monedas[g_monedaActiva]);
-    mostrar_info("Administrador", esSuma ? "Lote aplicado correctamente (suma)." : "Lote aplicado correctamente (resta).");
+    mostrar_info("Administrador", esSuma ? "Lote aplicado correctamente (suma)."
+                                         : "Lote aplicado correctamente (resta).");
     return 1;
 }
 
 /* calcular_total_valor: Ejecuta logica del algoritmo o calculos matematicos y de stock. */
 /* funcion calcular_total_valor: contiene la logica principal de esta operacion. */
-static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *cantidades, BigInt *total)
+static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *cantidades,
+                                BigInt *total)
 {
     BigInt acumulado = {0};
 
@@ -1169,9 +1202,7 @@ static int mostrar_resumen_moneda_gui(void)
 
     usado += (size_t)snprintf(mensaje + usado, sizeof(mensaje) - usado,
                               "Moneda: %s\r\nDenominaciones: %zu\r\nMin: %s c\r\nMax: %s c\r\n",
-                              g_monedas[g_monedaActiva],
-                              g_denom.len,
-                              minDenom->digits,
+                              g_monedas[g_monedaActiva], g_denom.len, minDenom->digits,
                               maxDenom->digits);
 
     /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
@@ -1237,14 +1268,11 @@ static int mostrar_resumen_moneda_gui(void)
         }
 
         (void)snprintf(mensaje + strlen(mensaje), sizeof(mensaje) - strlen(mensaje),
-                       "Piezas en stock: %s\r\nValor total stock: %s c",
-                       totalPiezas.digits,
+                       "Piezas en stock: %s\r\nValor total stock: %s c", totalPiezas.digits,
                        totalValor.digits);
 
         registrar_historialf("Resumen consultado (windows) | Moneda=%s | Piezas=%s | Valor=%s c",
-                             g_monedas[g_monedaActiva],
-                             totalPiezas.digits,
-                             totalValor.digits);
+                             g_monedas[g_monedaActiva], totalPiezas.digits, totalValor.digits);
 
         bigint_free(&totalPiezas);
         bigint_free(&totalValor);
@@ -1319,7 +1347,8 @@ static int ejecutar_conversion_gui(void)
     /* if: comprueba !ok antes de ejecutar esta rama. */
     if (!ok)
     {
-        mostrar_error("Conversion", "No se pudo descomponer el monto convertido en la moneda destino.");
+        mostrar_error("Conversion",
+                      "No se pudo descomponer el monto convertido en la moneda destino.");
         bigint_free(&montoOrigen);
         bigint_free(&montoDestino);
         bigint_array_free(&stockConversion);
@@ -1329,12 +1358,8 @@ static int ejecutar_conversion_gui(void)
 
     limpiar_resultado_cambio();
     snprintf(linea, sizeof(linea),
-             "Conversion aplicada: %s -> %s | origen=%s c | destino=%s c | tasa=%s",
-             origen,
-             g_monedas[g_monedaActiva],
-             montoOrigen.digits,
-             montoDestino.digits,
-             tasa);
+             "Conversion aplicada: %s -> %s | origen=%s c | destino=%s c | tasa=%s", origen,
+             g_monedas[g_monedaActiva], montoOrigen.digits, montoDestino.digits, tasa);
     max_chars = (int)strlen(linea);
     SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
 
@@ -1345,7 +1370,8 @@ static int ejecutar_conversion_gui(void)
         if (bigint_is_zero(&solucion.items[i]))
             continue;
 
-        snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits, solucion.items[i].digits);
+        snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
+                 solucion.items[i].digits);
         /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
             max_chars = (int)strlen(linea);
@@ -1354,10 +1380,7 @@ static int ejecutar_conversion_gui(void)
     ajustar_scroll_horizontal_lista(g_listResultado, max_chars + 4);
 
     registrar_historialf("Conversion windows | %s->%s | Origen=%s c | Destino=%s c | Tasa=%s",
-                         origen,
-                         g_monedas[g_monedaActiva],
-                         montoOrigen.digits,
-                         montoDestino.digits,
+                         origen, g_monedas[g_monedaActiva], montoOrigen.digits, montoDestino.digits,
                          tasa);
     SetWindowTextA(g_editConvertMonto, "");
     mostrar_info("Conversion", "Conversion completada y resultado mostrado.");
@@ -1391,7 +1414,9 @@ static int aplicar_cambio_especifico(void)
     if (!leer_cantidades_desde_edit(g_editEntradaCambio, &entradas) ||
         !leer_cantidades_desde_edit(g_editDevolucionCambio, &devolucion))
     {
-        mostrar_error("Cambio especifico", "Entrada invalida. Usa una cantidad por linea y por denominacion en ambos cuadros.");
+        mostrar_error(
+            "Cambio especifico",
+            "Entrada invalida. Usa una cantidad por linea y por denominacion en ambos cuadros.");
         bigint_array_free(&entradas);
         bigint_array_free(&devolucion);
         return 0;
@@ -1412,7 +1437,8 @@ static int aplicar_cambio_especifico(void)
     /* if: comprueba bigint_compare(&totalEntrada, &totalDevolucion) != 0 antes de ejecutar esta rama. */
     if (bigint_compare(&totalEntrada, &totalDevolucion) != 0)
     {
-        mostrar_error("Cambio especifico", "El total entregado debe ser igual al total solicitado como devolucion.");
+        mostrar_error("Cambio especifico",
+                      "El total entregado debe ser igual al total solicitado como devolucion.");
         bigint_array_free(&entradas);
         bigint_array_free(&devolucion);
         bigint_free(&totalEntrada);
@@ -1424,7 +1450,8 @@ static int aplicar_cambio_especifico(void)
     if (!g_modo_stock_limitado)
     {
         limpiar_resultado_cambio();
-        snprintf(linea, sizeof(linea), "Cambio especifico aplicado (ilimitado): %s c", totalEntrada.digits);
+        snprintf(linea, sizeof(linea), "Cambio especifico aplicado (ilimitado): %s c",
+                 totalEntrada.digits);
         max_chars = (int)strlen(linea);
         SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
         /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
@@ -1434,7 +1461,8 @@ static int aplicar_cambio_especifico(void)
             if (bigint_is_zero(&devolucion.items[i]))
                 continue;
 
-            snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits, devolucion.items[i].digits);
+            snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
+                     devolucion.items[i].digits);
             /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
             if ((int)strlen(linea) > max_chars)
                 max_chars = (int)strlen(linea);
@@ -1462,8 +1490,8 @@ static int aplicar_cambio_especifico(void)
         return 0;
     }
 
-    if (!intercambiar_stock_moneda_transaccional(g_monedas[g_monedaActiva],
-                                                 &entradas, &devolucion, &g_stock))
+    if (!intercambiar_stock_moneda_transaccional(g_monedas[g_monedaActiva], &entradas, &devolucion,
+                                                 &g_stock))
     {
         bigint_array_free(&entradas);
         bigint_array_free(&devolucion);
@@ -1486,7 +1514,8 @@ static int aplicar_cambio_especifico(void)
         if (bigint_is_zero(&devolucion.items[i]))
             continue;
 
-        snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits, devolucion.items[i].digits);
+        snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
+                 devolucion.items[i].digits);
         /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
             max_chars = (int)strlen(linea);
@@ -1510,150 +1539,167 @@ static void crear_controles(HWND hwnd)
     CreateWindowA("STATIC", TR("Panel Principal", "Main Panel"), WS_CHILD | WS_VISIBLE | SS_LEFT,
                   20, 20, 220, 20, hwnd, NULL, NULL, NULL);
 
-    CreateWindowA("STATIC", TR("Moneda:", "Currency:"), WS_CHILD | WS_VISIBLE,
-                  20, 50, 60, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", TR("Moneda:", "Currency:"), WS_CHILD | WS_VISIBLE, 20, 50, 60, 20, hwnd,
+                  NULL, NULL, NULL);
 
-    g_comboMoneda = CreateWindowA("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST,
-                                  80, 48, 180, 400, hwnd, (HMENU)ID_COMBO_MONEDA, NULL, NULL);
+    g_comboMoneda = CreateWindowA("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 80, 48,
+                                  180, 400, hwnd, (HMENU)ID_COMBO_MONEDA, NULL, NULL);
 
-    g_btnCargar = CreateWindowA("BUTTON", TR("Cargar", "Load"), WS_CHILD | WS_VISIBLE,
-                                270, 47, 90, 24, hwnd, (HMENU)ID_BTN_CARGAR, NULL, NULL);
+    g_btnCargar = CreateWindowA("BUTTON", TR("Cargar", "Load"), WS_CHILD | WS_VISIBLE, 270, 47, 90,
+                                24, hwnd, (HMENU)ID_BTN_CARGAR, NULL, NULL);
 
-    g_btnRecargar = CreateWindowA("BUTTON", TR("Recargar", "Reload"), WS_CHILD | WS_VISIBLE,
-                                  370, 47, 90, 24, hwnd, (HMENU)ID_BTN_RECARGAR, NULL, NULL);
+    g_btnRecargar = CreateWindowA("BUTTON", TR("Recargar", "Reload"), WS_CHILD | WS_VISIBLE, 370,
+                                  47, 90, 24, hwnd, (HMENU)ID_BTN_RECARGAR, NULL, NULL);
 
-    g_radioLimitado = CreateWindowA("BUTTON", TR("Stock limitado", "Limited stock"), WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON,
-                                    20, 76, 130, 20, hwnd, (HMENU)ID_RADIO_LIMITADO, NULL, NULL);
+    g_radioLimitado = CreateWindowA("BUTTON", TR("Stock limitado", "Limited stock"),
+                                    WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON, 20, 76, 130, 20,
+                                    hwnd, (HMENU)ID_RADIO_LIMITADO, NULL, NULL);
 
-    g_radioIlimitado = CreateWindowA("BUTTON", TR("Stock ilimitado", "Unlimited stock"), WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON,
-                                     160, 76, 130, 20, hwnd, (HMENU)ID_RADIO_ILIMITADO, NULL, NULL);
+    g_radioIlimitado = CreateWindowA("BUTTON", TR("Stock ilimitado", "Unlimited stock"),
+                                     WS_CHILD | WS_VISIBLE | BS_AUTORADIOBUTTON, 160, 76, 130, 20,
+                                     hwnd, (HMENU)ID_RADIO_ILIMITADO, NULL, NULL);
 
     configurar_modo_stock(1);
 
-    g_listStock = CreateWindowA("LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_HSCROLL | WS_VSCROLL | LBS_NOTIFY,
-                                20, 102, 440, 140, hwnd, (HMENU)ID_LIST_STOCK, NULL, NULL);
+    g_listStock = CreateWindowA(
+        "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_HSCROLL | WS_VSCROLL | LBS_NOTIFY, 20,
+        102, 440, 140, hwnd, (HMENU)ID_LIST_STOCK, NULL, NULL);
 
-    CreateWindowA("STATIC", TR("Panel Administrador", "Administrator Panel"), WS_CHILD | WS_VISIBLE | SS_LEFT,
-                  20, 250, 220, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", TR("Panel Administrador", "Administrator Panel"),
+                  WS_CHILD | WS_VISIBLE | SS_LEFT, 20, 250, 220, 20, hwnd, NULL, NULL, NULL);
 
-    CreateWindowA("STATIC", TR("Denominacion:", "Denomination:"), WS_CHILD | WS_VISIBLE,
-                  20, 285, 90, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", TR("Denominacion:", "Denomination:"), WS_CHILD | WS_VISIBLE, 20, 285,
+                  90, 20, hwnd, NULL, NULL, NULL);
 
-    g_comboDenom = CreateWindowA("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST,
-                                 115, 282, 150, 400, hwnd, (HMENU)ID_COMBO_DENOM, NULL, NULL);
+    g_comboDenom = CreateWindowA("COMBOBOX", "", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 115, 282,
+                                 150, 400, hwnd, (HMENU)ID_COMBO_DENOM, NULL, NULL);
 
-    CreateWindowA("STATIC", TR("Cantidad:", "Quantity:"), WS_CHILD | WS_VISIBLE,
-                  280, 285, 60, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", TR("Cantidad:", "Quantity:"), WS_CHILD | WS_VISIBLE, 280, 285, 60, 20,
+                  hwnd, NULL, NULL, NULL);
 
     g_editCantidad = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
                                    345, 282, 115, 24, hwnd, (HMENU)ID_EDIT_CANTIDAD, NULL, NULL);
 
-    g_btnAgregar = CreateWindowA("BUTTON", TR("Anadir", "Add"), WS_CHILD | WS_VISIBLE,
-                                 190, 320, 120, 30, hwnd, (HMENU)ID_BTN_AGREGAR, NULL, NULL);
+    g_btnAgregar = CreateWindowA("BUTTON", TR("Anadir", "Add"), WS_CHILD | WS_VISIBLE, 190, 320,
+                                 120, 30, hwnd, (HMENU)ID_BTN_AGREGAR, NULL, NULL);
 
-    g_btnQuitar = CreateWindowA("BUTTON", TR("Quitar", "Remove"), WS_CHILD | WS_VISIBLE,
-                                320, 320, 120, 30, hwnd, (HMENU)ID_BTN_QUITAR, NULL, NULL);
+    g_btnQuitar = CreateWindowA("BUTTON", TR("Quitar", "Remove"), WS_CHILD | WS_VISIBLE, 320, 320,
+                                120, 30, hwnd, (HMENU)ID_BTN_QUITAR, NULL, NULL);
 
-    CreateWindowA("STATIC", "Lote (una cantidad por linea en orden de denominaciones):", WS_CHILD | WS_VISIBLE,
-                  20, 360, 330, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", "Lote (una cantidad por linea en orden de denominaciones):",
+                  WS_CHILD | WS_VISIBLE, 20, 360, 330, 20, hwnd, NULL, NULL, NULL);
 
-    g_editLote = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_LEFT | ES_MULTILINE | ES_AUTOVSCROLL,
+    g_editLote = CreateWindowA("EDIT", "",
+                               WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_LEFT |
+                                   ES_MULTILINE | ES_AUTOVSCROLL,
                                20, 382, 290, 76, hwnd, (HMENU)ID_EDIT_LOTE, NULL, NULL);
 
-    g_btnAgregarLote = CreateWindowA("BUTTON", "Anadir lote", WS_CHILD | WS_VISIBLE,
-                                     320, 392, 120, 28, hwnd, (HMENU)ID_BTN_AGREGAR_LOTE, NULL, NULL);
+    g_btnAgregarLote = CreateWindowA("BUTTON", "Anadir lote", WS_CHILD | WS_VISIBLE, 320, 392, 120,
+                                     28, hwnd, (HMENU)ID_BTN_AGREGAR_LOTE, NULL, NULL);
 
-    g_btnQuitarLote = CreateWindowA("BUTTON", "Quitar lote", WS_CHILD | WS_VISIBLE,
-                                    320, 428, 120, 28, hwnd, (HMENU)ID_BTN_QUITAR_LOTE, NULL, NULL);
+    g_btnQuitarLote = CreateWindowA("BUTTON", "Quitar lote", WS_CHILD | WS_VISIBLE, 320, 428, 120,
+                                    28, hwnd, (HMENU)ID_BTN_QUITAR_LOTE, NULL, NULL);
 
-    CreateWindowA("STATIC", "Cambio especifico (una cantidad por linea, en orden de denominaciones):", WS_CHILD | WS_VISIBLE,
-                  20, 468, 430, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC",
+                  "Cambio especifico (una cantidad por linea, en orden de denominaciones):",
+                  WS_CHILD | WS_VISIBLE, 20, 468, 430, 20, hwnd, NULL, NULL, NULL);
 
-    CreateWindowA("STATIC", "Entregado", WS_CHILD | WS_VISIBLE,
-                  20, 492, 90, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", "Entregado", WS_CHILD | WS_VISIBLE, 20, 492, 90, 20, hwnd, NULL, NULL,
+                  NULL);
 
-    g_editEntradaCambio = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_LEFT | ES_MULTILINE | ES_AUTOVSCROLL,
-                                        20, 514, 190, 72, hwnd, (HMENU)ID_EDIT_ENTRADA_CAMBIO, NULL, NULL);
+    g_editEntradaCambio = CreateWindowA(
+        "EDIT", "",
+        WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_LEFT | ES_MULTILINE | ES_AUTOVSCROLL,
+        20, 514, 190, 72, hwnd, (HMENU)ID_EDIT_ENTRADA_CAMBIO, NULL, NULL);
 
-    CreateWindowA("STATIC", "Devolucion", WS_CHILD | WS_VISIBLE,
-                  220, 492, 90, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", "Devolucion", WS_CHILD | WS_VISIBLE, 220, 492, 90, 20, hwnd, NULL, NULL,
+                  NULL);
 
-    g_editDevolucionCambio = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_LEFT | ES_MULTILINE | ES_AUTOVSCROLL,
-                                           220, 514, 190, 72, hwnd, (HMENU)ID_EDIT_DEVOLUCION_CAMBIO, NULL, NULL);
+    g_editDevolucionCambio = CreateWindowA(
+        "EDIT", "",
+        WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL | ES_LEFT | ES_MULTILINE | ES_AUTOVSCROLL,
+        220, 514, 190, 72, hwnd, (HMENU)ID_EDIT_DEVOLUCION_CAMBIO, NULL, NULL);
 
-    g_btnCambioEspecifico = CreateWindowA("BUTTON", "Aplicar cambio especifico", WS_CHILD | WS_VISIBLE,
-                                          420, 538, 170, 30, hwnd, (HMENU)ID_BTN_CAMBIO_ESPECIFICO, NULL, NULL);
+    g_btnCambioEspecifico =
+        CreateWindowA("BUTTON", "Aplicar cambio especifico", WS_CHILD | WS_VISIBLE, 420, 538, 170,
+                      30, hwnd, (HMENU)ID_BTN_CAMBIO_ESPECIFICO, NULL, NULL);
 
     CreateWindowA("STATIC", TR("Panel Devolucion", "Change Panel"), WS_CHILD | WS_VISIBLE | SS_LEFT,
                   20, 580, 220, 20, hwnd, NULL, NULL, NULL);
 
-    g_checkCaja = CreateWindowA("BUTTON", "Caja Reg.", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                                20, 600, 100, 20, hwnd, (HMENU)ID_CHECK_CAJA, NULL, NULL);
+    g_checkCaja = CreateWindowA("BUTTON", "Caja Reg.", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 20,
+                                600, 100, 20, hwnd, (HMENU)ID_CHECK_CAJA, NULL, NULL);
 
-    CreateWindowA("STATIC", "Precio:", WS_CHILD | WS_VISIBLE,
-                  125, 602, 50, 20, hwnd, NULL, NULL, NULL);
-    g_editPrecio = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | WS_DISABLED,
-                                 180, 600, 80, 24, hwnd, (HMENU)ID_EDIT_PRECIO, NULL, NULL);
+    CreateWindowA("STATIC", "Precio:", WS_CHILD | WS_VISIBLE, 125, 602, 50, 20, hwnd, NULL, NULL,
+                  NULL);
+    g_editPrecio =
+        CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | WS_DISABLED,
+                      180, 600, 80, 24, hwnd, (HMENU)ID_EDIT_PRECIO, NULL, NULL);
 
-    CreateWindowA("STATIC", "Pago:", WS_CHILD | WS_VISIBLE,
-                  270, 602, 40, 20, hwnd, NULL, NULL, NULL);
-    g_editPago = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | WS_DISABLED,
-                               315, 600, 80, 24, hwnd, (HMENU)ID_EDIT_PAGO, NULL, NULL);
+    CreateWindowA("STATIC", "Pago:", WS_CHILD | WS_VISIBLE, 270, 602, 40, 20, hwnd, NULL, NULL,
+                  NULL);
+    g_editPago =
+        CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | WS_DISABLED,
+                      315, 600, 80, 24, hwnd, (HMENU)ID_EDIT_PAGO, NULL, NULL);
 
-    CreateWindowA("STATIC", "Monto:", WS_CHILD | WS_VISIBLE,
-                  20, 632, 50, 20, hwnd, NULL, NULL, NULL);
-    g_editMonto = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
-                                70, 630, 80, 24, hwnd, (HMENU)ID_EDIT_MONTO, NULL, NULL);
+    CreateWindowA("STATIC", "Monto:", WS_CHILD | WS_VISIBLE, 20, 632, 50, 20, hwnd, NULL, NULL,
+                  NULL);
+    g_editMonto = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, 70,
+                                630, 80, 24, hwnd, (HMENU)ID_EDIT_MONTO, NULL, NULL);
 
-    CreateWindowA("STATIC", "Limite:", WS_CHILD | WS_VISIBLE,
-                  160, 632, 50, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", "Limite:", WS_CHILD | WS_VISIBLE, 160, 632, 50, 20, hwnd, NULL, NULL,
+                  NULL);
     g_editLimite = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
                                  215, 630, 60, 24, hwnd, (HMENU)ID_EDIT_LIMITE, NULL, NULL);
 
-    g_btnCalcular = CreateWindowA("BUTTON", TR("Calcular", "Calculate"), WS_CHILD | WS_VISIBLE,
-                                  285, 628, 80, 28, hwnd, (HMENU)ID_BTN_CALCULAR, NULL, NULL);
+    g_btnCalcular = CreateWindowA("BUTTON", TR("Calcular", "Calculate"), WS_CHILD | WS_VISIBLE, 285,
+                                  628, 80, 28, hwnd, (HMENU)ID_BTN_CALCULAR, NULL, NULL);
 
-    g_btnHistorial = CreateWindowA("BUTTON", TR("Historial", "History"), WS_CHILD | WS_VISIBLE,
-                                   375, 628, 80, 28, hwnd, (HMENU)ID_BTN_HISTORIAL, NULL, NULL);
+    g_btnHistorial = CreateWindowA("BUTTON", TR("Historial", "History"), WS_CHILD | WS_VISIBLE, 375,
+                                   628, 80, 28, hwnd, (HMENU)ID_BTN_HISTORIAL, NULL, NULL);
 
-    g_btnResumen = CreateWindowA("BUTTON", TR("Resumen", "Summary"), WS_CHILD | WS_VISIBLE,
-                                 465, 628, 80, 28, hwnd, (HMENU)ID_BTN_RESUMEN, NULL, NULL);
+    g_btnResumen = CreateWindowA("BUTTON", TR("Resumen", "Summary"), WS_CHILD | WS_VISIBLE, 465,
+                                 628, 80, 28, hwnd, (HMENU)ID_BTN_RESUMEN, NULL, NULL);
 
-    g_btnSnapshot = CreateWindowA("BUTTON", "Snapshot", WS_CHILD | WS_VISIBLE,
-                                  20, 770, 90, 26, hwnd, (HMENU)ID_BTN_SNAPSHOT, NULL, NULL);
+    g_btnSnapshot = CreateWindowA("BUTTON", "Snapshot", WS_CHILD | WS_VISIBLE, 20, 770, 90, 26,
+                                  hwnd, (HMENU)ID_BTN_SNAPSHOT, NULL, NULL);
 
-    g_btnRestaurar = CreateWindowA("BUTTON", TR("Restaurar", "Restore"), WS_CHILD | WS_VISIBLE,
-                                   120, 770, 90, 26, hwnd, (HMENU)ID_BTN_RESTAURAR, NULL, NULL);
+    g_btnRestaurar = CreateWindowA("BUTTON", TR("Restaurar", "Restore"), WS_CHILD | WS_VISIBLE, 120,
+                                   770, 90, 26, hwnd, (HMENU)ID_BTN_RESTAURAR, NULL, NULL);
 
-    g_btnReporte = CreateWindowA("BUTTON", TR("Reporte", "Report"), WS_CHILD | WS_VISIBLE,
-                                 220, 770, 90, 26, hwnd, (HMENU)ID_BTN_REPORTE, NULL, NULL);
+    g_btnReporte = CreateWindowA("BUTTON", TR("Reporte", "Report"), WS_CHILD | WS_VISIBLE, 220, 770,
+                                 90, 26, hwnd, (HMENU)ID_BTN_REPORTE, NULL, NULL);
 
-    g_btnExportJson = CreateWindowA("BUTTON", "JSON", WS_CHILD | WS_VISIBLE,
-                                    320, 770, 90, 26, hwnd, (HMENU)ID_BTN_EXPORT_JSON, NULL, NULL);
+    g_btnExportJson = CreateWindowA("BUTTON", "JSON", WS_CHILD | WS_VISIBLE, 320, 770, 90, 26, hwnd,
+                                    (HMENU)ID_BTN_EXPORT_JSON, NULL, NULL);
 
-    CreateWindowA("STATIC", TR("Conversion a moneda cargada", "Conversion to loaded currency"), WS_CHILD | WS_VISIBLE | SS_LEFT,
-                  20, 806, 180, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", TR("Conversion a moneda cargada", "Conversion to loaded currency"),
+                  WS_CHILD | WS_VISIBLE | SS_LEFT, 20, 806, 180, 20, hwnd, NULL, NULL, NULL);
 
-    CreateWindowA("STATIC", "Origen:", WS_CHILD | WS_VISIBLE,
-                  20, 832, 50, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", "Origen:", WS_CHILD | WS_VISIBLE, 20, 832, 50, 20, hwnd, NULL, NULL,
+                  NULL);
 
-    g_editConvertOrigen = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
-                                        72, 830, 120, 24, hwnd, (HMENU)ID_EDIT_CONVERT_ORIGEN, NULL, NULL);
+    g_editConvertOrigen =
+        CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, 72, 830, 120,
+                      24, hwnd, (HMENU)ID_EDIT_CONVERT_ORIGEN, NULL, NULL);
 
-    CreateWindowA("STATIC", "Monto c:", WS_CHILD | WS_VISIBLE,
-                  205, 832, 55, 20, hwnd, NULL, NULL, NULL);
+    CreateWindowA("STATIC", "Monto c:", WS_CHILD | WS_VISIBLE, 205, 832, 55, 20, hwnd, NULL, NULL,
+                  NULL);
 
-    g_editConvertMonto = CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
-                                       262, 830, 110, 24, hwnd, (HMENU)ID_EDIT_CONVERT_MONTO, NULL, NULL);
+    g_editConvertMonto =
+        CreateWindowA("EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL, 262, 830, 110,
+                      24, hwnd, (HMENU)ID_EDIT_CONVERT_MONTO, NULL, NULL);
 
-    g_checkConvertStock = CreateWindowA("BUTTON", "Usar stock destino", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-                                        385, 831, 130, 22, hwnd, (HMENU)ID_CHECK_CONVERT_STOCK, NULL, NULL);
+    g_checkConvertStock =
+        CreateWindowA("BUTTON", "Usar stock destino", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX, 385,
+                      831, 130, 22, hwnd, (HMENU)ID_CHECK_CONVERT_STOCK, NULL, NULL);
 
-    g_btnConvertir = CreateWindowA("BUTTON", TR("Convertir", "Convert"), WS_CHILD | WS_VISIBLE,
-                                   525, 827, 90, 30, hwnd, (HMENU)ID_BTN_CONVERTIR, NULL, NULL);
+    g_btnConvertir = CreateWindowA("BUTTON", TR("Convertir", "Convert"), WS_CHILD | WS_VISIBLE, 525,
+                                   827, 90, 30, hwnd, (HMENU)ID_BTN_CONVERTIR, NULL, NULL);
 
-    g_listResultado = CreateWindowA("LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_HSCROLL | WS_VSCROLL | LBS_NOTIFY,
-                                    20, 665, 570, 100, hwnd, (HMENU)ID_LIST_RESULTADO, NULL, NULL);
+    g_listResultado = CreateWindowA(
+        "LISTBOX", "", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_HSCROLL | WS_VSCROLL | LBS_NOTIFY, 20,
+        665, 570, 100, hwnd, (HMENU)ID_LIST_RESULTADO, NULL, NULL);
 }
 
 /* wnd_proc: Gestiona la inicializacion y el ciclo de mensajes de la interfaz de usuario. */
@@ -1879,10 +1925,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     if (!RegisterClassA(&wc))
         return 1;
 
-    hwnd = CreateWindowA("ProgVorazGUI", TR("ProgVoraz - Interfaz Grafica", "ProgVoraz - Graphical Interface"),
-                         WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX,
-                         CW_USEDEFAULT, CW_USEDEFAULT, 660, 940,
-                         NULL, NULL, hInstance, NULL);
+    hwnd = CreateWindowA("ProgVorazGUI",
+                         TR("ProgVoraz - Interfaz Grafica", "ProgVoraz - Graphical Interface"),
+                         WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX, CW_USEDEFAULT,
+                         CW_USEDEFAULT, 660, 940, NULL, NULL, hInstance, NULL);
 
     /* if: comprueba hwnd == NULL antes de ejecutar esta rama. */
     if (hwnd == NULL)

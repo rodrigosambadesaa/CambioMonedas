@@ -34,25 +34,49 @@ static void print_help(const char *prog)
 {
     printf("%s: %s [options]\n", progvoraz_tr("Uso", "Usage"), prog);
     printf("%s:\n", progvoraz_tr("Opciones", "Options"));
-    printf("  --lang <es|en>    %s\n", progvoraz_tr("Selecciona idioma de interfaz.", "Select interface language."));
-    printf("  --input <ruta>    %s\n", progvoraz_tr("Procesar archivo CSV en modo batch.", "Process a CSV file in batch mode."));
-    printf("  --output <ruta>   %s\n", progvoraz_tr("Archivo de salida CSV (por defecto stdout).", "CSV output file (stdout by default)."));
-    printf("  --log <ruta>      %s\n", progvoraz_tr("Archivo de log para modo batch/stream.", "Log file for batch/stream mode."));
-    printf("  --gui             %s\n", progvoraz_tr("Lanzar interfaz GUI (progvoraz_gui).", "Launch the GUI application (progvoraz_gui)."));
-    printf("  --docker          %s\n", progvoraz_tr("Modo no interactivo legacy (lee CSV desde stdin y escribe CSV a stdout).", "Legacy non-interactive mode (reads CSV from stdin and writes CSV to stdout)."));
-    printf("  --stream          %s\n", progvoraz_tr("Alias nativo de --docker para stdin/stdout CSV.", "Native alias for --docker using CSV stdin/stdout."));
-    printf("  --json            %s\n", progvoraz_tr("Habilitar salida/flags JSON (variable de entorno).", "Enable JSON output/flags (environment variable)."));
-    printf("  --config <ruta>   %s\n", progvoraz_tr("Archivo de configuracion alternativo.", "Alternate configuration file."));
-    printf("  --export-stock-json <ruta>  %s\n", progvoraz_tr("Exportar stock actual a JSON.", "Export current stock to JSON."));
-    printf("  --export-report <ruta>      %s\n", progvoraz_tr("Exportar reporte global de inventario.", "Export the global inventory report."));
-    printf("  --server          %s\n", progvoraz_tr("Iniciar servidor HTTP local.", "Start the local HTTP server."));
-    printf("  --port <n>        %s\n", progvoraz_tr("Puerto para --server (por defecto 8080).", "Port for --server (default 8080)."));
+    printf("  --lang <es|en>    %s\n",
+           progvoraz_tr("Selecciona idioma de interfaz.", "Select interface language."));
+    printf("  --input <ruta>    %s\n", progvoraz_tr("Procesar archivo CSV en modo batch.",
+                                                    "Process a CSV file in batch mode."));
+    printf("  --output <ruta>   %s\n", progvoraz_tr("Archivo de salida CSV (por defecto stdout).",
+                                                    "CSV output file (stdout by default)."));
+    printf("  --log <ruta>      %s\n", progvoraz_tr("Archivo de log para modo batch/stream.",
+                                                    "Log file for batch/stream mode."));
+    printf("  --gui             %s\n", progvoraz_tr("Lanzar interfaz GUI (progvoraz_gui).",
+                                                    "Launch the GUI application (progvoraz_gui)."));
+    printf("  --docker          %s\n",
+           progvoraz_tr(
+               "Modo no interactivo legacy (lee CSV desde stdin y escribe CSV a stdout).",
+               "Legacy non-interactive mode (reads CSV from stdin and writes CSV to stdout)."));
+    printf("  --stream          %s\n",
+           progvoraz_tr("Alias nativo de --docker para stdin/stdout CSV.",
+                        "Native alias for --docker using CSV stdin/stdout."));
+    printf("  --json            %s\n",
+           progvoraz_tr("Habilitar salida/flags JSON (variable de entorno).",
+                        "Enable JSON output/flags (environment variable)."));
+    printf("  --config <ruta>   %s\n",
+           progvoraz_tr("Archivo de configuracion alternativo.", "Alternate configuration file."));
+    printf("  --export-stock-json <ruta>  %s\n",
+           progvoraz_tr("Exportar stock actual a JSON.", "Export current stock to JSON."));
+    printf("  --export-report <ruta>      %s\n",
+           progvoraz_tr("Exportar reporte global de inventario.",
+                        "Export the global inventory report."));
+    printf("  --server          %s\n",
+           progvoraz_tr("Iniciar servidor HTTP local.", "Start the local HTTP server."));
+    printf("  --port <n>        %s\n", progvoraz_tr("Puerto para --server (por defecto 8080).",
+                                                    "Port for --server (default 8080)."));
     printf("  --preview-change CURRENCY AMOUNT limited|unlimited MIN MAX|unbounded\n");
     printf("  --convert <origen> <destino> <monto_centimos>\n");
-    printf("                    %s\n", progvoraz_tr("Convierte y descompone un monto en la moneda destino.", "Convert and decompose an amount into the target currency."));
-    printf("  --convert-stock   %s\n", progvoraz_tr("Usa stock real al calcular el cambio de --convert.", "Use real stock when calculating --convert."));
-    printf("  --version         %s\n", progvoraz_tr("Muestra la version y sale.", "Show the version and exit."));
-    printf("  --help            %s\n", progvoraz_tr("Muestra esta ayuda.", "Show this help message."));
+    printf("                    %s\n",
+           progvoraz_tr("Convierte y descompone un monto en la moneda destino.",
+                        "Convert and decompose an amount into the target currency."));
+    printf("  --convert-stock   %s\n",
+           progvoraz_tr("Usa stock real al calcular el cambio de --convert.",
+                        "Use real stock when calculating --convert."));
+    printf("  --version         %s\n",
+           progvoraz_tr("Muestra la version y sale.", "Show the version and exit."));
+    printf("  --help            %s\n",
+           progvoraz_tr("Muestra esta ayuda.", "Show this help message."));
 }
 
 /* funcion print_version: contiene la logica principal de esta operacion. */
@@ -71,13 +95,15 @@ static void print_version(void)
         }
         else
         {
-            printf("%s\n", progvoraz_tr("ProgVoraz (version desconocida)", "ProgVoraz (unknown version)"));
+            printf("%s\n",
+                   progvoraz_tr("ProgVoraz (version desconocida)", "ProgVoraz (unknown version)"));
         }
         fclose(f);
     }
     else
     {
-        printf("%s\n", progvoraz_tr("ProgVoraz (version desconocida)", "ProgVoraz (unknown version)"));
+        printf("%s\n",
+               progvoraz_tr("ProgVoraz (version desconocida)", "ProgVoraz (unknown version)"));
     }
 }
 
@@ -219,7 +245,9 @@ int main(int argc, char **argv)
             printf("Stock exportado a %s\n", export_stock_json_path);
             return 0;
         }
-        fprintf(stderr, "%s %s\n", progvoraz_tr("No se pudo exportar stock a", "Could not export stock to"), export_stock_json_path);
+        fprintf(stderr, "%s %s\n",
+                progvoraz_tr("No se pudo exportar stock a", "Could not export stock to"),
+                export_stock_json_path);
         return 2;
     }
 
@@ -232,7 +260,9 @@ int main(int argc, char **argv)
             printf("Reporte global exportado a %s\n", export_report_path);
             return 0;
         }
-        fprintf(stderr, "%s %s\n", progvoraz_tr("No se pudo exportar reporte a", "Could not export report to"), export_report_path);
+        fprintf(stderr, "%s %s\n",
+                progvoraz_tr("No se pudo exportar reporte a", "Could not export report to"),
+                export_report_path);
         return 2;
     }
 
@@ -244,7 +274,10 @@ int main(int argc, char **argv)
         /* if: comprueba rc != 0 antes de ejecutar esta rama. */
         if (rc != 0)
         {
-            fprintf(stderr, progvoraz_tr("No se pudo iniciar el servidor HTTP (rc=%d).\n", "Could not start the HTTP server (rc=%d).\n"), rc);
+            fprintf(stderr,
+                    progvoraz_tr("No se pudo iniciar el servidor HTTP (rc=%d).\n",
+                                 "Could not start the HTTP server (rc=%d).\n"),
+                    rc);
             return 2;
         }
         return 0;
@@ -279,9 +312,13 @@ int main(int argc, char **argv)
         BigIntArray solucion = {0};
         const char *to_key = progvoraz_map_currency_key(convert_to);
         /* if: comprueba to_key == NULL || !validar_consistencia_moneda(to_key) || !cargar_den... antes de ejecutar esta rama. */
-        if (to_key == NULL || !validar_consistencia_moneda(to_key) || !cargar_denominaciones_moneda(to_key, &monedas))
+        if (to_key == NULL || !validar_consistencia_moneda(to_key) ||
+            !cargar_denominaciones_moneda(to_key, &monedas))
         {
-            fprintf(stderr, progvoraz_tr("Moneda destino no encontrada o inconsistente: %s\n", "Target currency not found or inconsistent: %s\n"), convert_to);
+            fprintf(stderr,
+                    progvoraz_tr("Moneda destino no encontrada o inconsistente: %s\n",
+                                 "Target currency not found or inconsistent: %s\n"),
+                    convert_to);
             bigint_free(&montoDestino);
             return 2;
         }
@@ -292,7 +329,10 @@ int main(int argc, char **argv)
             /* if: comprueba !cargar_stock_moneda(to_key, &stock) antes de ejecutar esta rama. */
             if (!cargar_stock_moneda(to_key, &stock))
             {
-                fprintf(stderr, progvoraz_tr("No se encontro stock para moneda destino: %s\n", "No stock found for target currency: %s\n"), convert_to);
+                fprintf(stderr,
+                        progvoraz_tr("No se encontro stock para moneda destino: %s\n",
+                                     "No stock found for target currency: %s\n"),
+                        convert_to);
                 bigint_array_free(&monedas);
                 bigint_free(&montoDestino);
                 return 2;
@@ -309,14 +349,17 @@ int main(int argc, char **argv)
         /* if: comprueba rc antes de ejecutar esta rama. */
         if (rc)
         {
-            app_console_imprimir_resultado(&monedas, &solucion, convert_use_stock ? &stock : NULL, convert_use_stock ? 1 : 0);
+            app_console_imprimir_resultado(&monedas, &solucion, convert_use_stock ? &stock : NULL,
+                                           convert_use_stock ? 1 : 0);
             printf(progvoraz_tr("Convert CLI %s->%s | Origen=%s c | Destino=%s c | Tasa=%s\n",
                                 "Convert CLI %s->%s | Source=%s c | Target=%s c | Rate=%s\n"),
                    convert_from, convert_to, convert_amount, montoDestino.digits, tasa);
         }
         else
         {
-            fprintf(stderr, "%s\n", progvoraz_tr("No se pudo calcular descomposicion en moneda destino.", "Could not calculate the decomposition in the target currency."));
+            fprintf(stderr, "%s\n",
+                    progvoraz_tr("No se pudo calcular descomposicion en moneda destino.",
+                                 "Could not calculate the decomposition in the target currency."));
         }
 
         bigint_array_free(&monedas);
@@ -334,7 +377,9 @@ int main(int argc, char **argv)
 
         /* if: comprueba !launched antes de ejecutar esta rama. */
         if (!launched)
-            fprintf(stderr, "%s\n", progvoraz_tr("No se encontro ejecutable GUI (progvoraz_gui).", "GUI executable not found (progvoraz_gui)."));
+            fprintf(stderr, "%s\n",
+                    progvoraz_tr("No se encontro ejecutable GUI (progvoraz_gui).",
+                                 "GUI executable not found (progvoraz_gui)."));
 
         return launched ? 0 : 2;
     }

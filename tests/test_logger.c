@@ -17,11 +17,7 @@ int main(int argc, char **argv)
         return 2;
 
     char line[256];
-    const char *expected[] = {
-        "INFO: first\\r\\nforged??end",
-        "ERROR: value=42; plain",
-        "INFO: "
-    };
+    const char *expected[] = {"INFO: first\\r\\nforged??end", "ERROR: value=42; plain", "INFO: "};
     int ok = 1;
     for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i)
     {

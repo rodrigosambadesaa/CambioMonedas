@@ -48,44 +48,53 @@ static char *trim(char *s)
 static int range_decimal(const char *begin, const char *end, size_t *out)
 {
     size_t value = 0;
-    if (!begin || !end || !out || begin >= end) return 0;
+    if (!begin || !end || !out || begin >= end)
+        return 0;
     for (const char *p = begin; p < end; ++p)
     {
-        if (*p < '0' || *p > '9') return 0;
+        if (*p < '0' || *p > '9')
+            return 0;
         size_t digit = (size_t)(*p - '0');
-        if (value > (((size_t)-1) - digit) / 10) return 0;
+        if (value > (((size_t)-1) - digit) / 10)
+            return 0;
         value = value * 10 + digit;
     }
-    if (value == (size_t)-1) return 0;
+    if (value == (size_t)-1)
+        return 0;
     *out = value;
     return 1;
 }
 
 static int parse_coin_range(const char *text, size_t *minimum, size_t *maximum)
 {
-    if (!minimum || !maximum) return 0;
+    if (!minimum || !maximum)
+        return 0;
     *minimum = 0;
     *maximum = (size_t)-1;
-    if (!text || !*text) return 1;
+    if (!text || !*text)
+        return 1;
     const char *end = text + strlen(text);
     if (text[0] == '=')
     {
-        if (!range_decimal(text + 1, end, minimum)) return 0;
+        if (!range_decimal(text + 1, end, minimum))
+            return 0;
         *maximum = *minimum;
         return 1;
     }
     const char *dash = strchr(text, '-');
-    if (!dash) return range_decimal(text, end, maximum);
-    return range_decimal(text, dash, minimum) &&
-           range_decimal(dash + 1, end, maximum) &&
+    if (!dash)
+        return range_decimal(text, end, maximum);
+    return range_decimal(text, dash, minimum) && range_decimal(dash + 1, end, maximum) &&
            *minimum <= *maximum;
 }
 
 /* CSV inputs must never silently turn a typo into a stock operation. */
 static int valid_batch_mode(const char *text)
 {
-    if (text == NULL || *text == '\0') return 1;
-    if (text[1] != '\0') return 0;
+    if (text == NULL || *text == '\0')
+        return 1;
+    if (text[1] != '\0')
+        return 0;
     int mode = tolower((unsigned char)text[0]);
     return mode == 'a' || mode == 'b' || mode == 'c';
 }
@@ -222,8 +231,8 @@ static int batch_write_solution(FILE *out, const char *currency, const char *amo
         if (i < count)
         {
             size_t a = strlen(denom->items[i].digits), b = strlen(sol->items[i].digits);
-            if (a > SIZE_MAX - b || a + b > SIZE_MAX - 2 ||
-                a + b + 2 == SIZE_MAX || detail_len > SIZE_MAX - 1 - (a + b + 2))
+            if (a > SIZE_MAX - b || a + b > SIZE_MAX - 2 || a + b + 2 == SIZE_MAX ||
+                detail_len > SIZE_MAX - 1 - (a + b + 2))
                 goto cleanup;
             detail_len += a + b + 2;
         }
@@ -265,38 +274,42 @@ cleanup:
  * On Windows file IDs are checked rather than relying on path spelling. */
 static int batch_is_same_existing_file(const char *input, const char *output)
 {
-    if (input == NULL || output == NULL) return 0;
+    if (input == NULL || output == NULL)
+        return 0;
     while (input[0] == '.' && (input[1] == '/' || input[1] == '\\'))
         input += 2;
     while (output[0] == '.' && (output[1] == '/' || output[1] == '\\'))
         output += 2;
 #ifdef _WIN32
-    if (_stricmp(input, output) == 0) return 1;
+    if (_stricmp(input, output) == 0)
+        return 1;
 #else
-    if (strcmp(input, output) == 0) return 1;
+    if (strcmp(input, output) == 0)
+        return 1;
 #endif
 #ifdef _WIN32
-    HANDLE first=CreateFileA(input,FILE_READ_ATTRIBUTES,
-        FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-        NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
-    HANDLE second=CreateFileA(output,FILE_READ_ATTRIBUTES,
-        FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-        NULL,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,NULL);
-    int same=0;
-    BY_HANDLE_FILE_INFORMATION a,b;
-    if(first!=INVALID_HANDLE_VALUE && second!=INVALID_HANDLE_VALUE &&
-       GetFileInformationByHandle(first,&a) &&
-       GetFileInformationByHandle(second,&b))
-        same=a.dwVolumeSerialNumber==b.dwVolumeSerialNumber &&
-             a.nFileIndexHigh==b.nFileIndexHigh &&
-             a.nFileIndexLow==b.nFileIndexLow;
-    if(first!=INVALID_HANDLE_VALUE) CloseHandle(first);
-    if(second!=INVALID_HANDLE_VALUE) CloseHandle(second);
+    HANDLE first = CreateFileA(input, FILE_READ_ATTRIBUTES,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    HANDLE second = CreateFileA(output, FILE_READ_ATTRIBUTES,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    int same = 0;
+    BY_HANDLE_FILE_INFORMATION a, b;
+    if (first != INVALID_HANDLE_VALUE && second != INVALID_HANDLE_VALUE &&
+        GetFileInformationByHandle(first, &a) && GetFileInformationByHandle(second, &b))
+        same = a.dwVolumeSerialNumber == b.dwVolumeSerialNumber &&
+               a.nFileIndexHigh == b.nFileIndexHigh && a.nFileIndexLow == b.nFileIndexLow;
+    if (first != INVALID_HANDLE_VALUE)
+        CloseHandle(first);
+    if (second != INVALID_HANDLE_VALUE)
+        CloseHandle(second);
     return same;
 #else
-    struct stat a,b;
-    if(stat(input,&a)!=0 || stat(output,&b)!=0) return 0;
-    return a.st_dev==b.st_dev && a.st_ino==b.st_ino;
+    struct stat a, b;
+    if (stat(input, &a) != 0 || stat(output, &b) != 0)
+        return 0;
+    return a.st_dev == b.st_dev && a.st_ino == b.st_ino;
 #endif
 }
 
@@ -304,12 +317,12 @@ static int batch_is_same_existing_file(const char *input, const char *output)
  * even when the input CSV is an unrelated file. */
 static int batch_safe_output_target(const char *path)
 {
-    if (path == NULL) return 1;
-    static const char *protected_data[] = {
-        "stock.txt", "monedas.txt", "historial.txt", "stock.txt.lock"
-    };
-    for (size_t i=0;i<sizeof(protected_data)/sizeof(protected_data[0]);++i)
-        if (batch_is_same_existing_file(path,protected_data[i]))
+    if (path == NULL)
+        return 1;
+    static const char *protected_data[] = {"stock.txt", "monedas.txt", "historial.txt",
+                                           "stock.txt.lock"};
+    for (size_t i = 0; i < sizeof(protected_data) / sizeof(protected_data[0]); ++i)
+        if (batch_is_same_existing_file(path, protected_data[i]))
             return 0;
     return 1;
 }
@@ -319,7 +332,8 @@ static int batch_safe_output_target(const char *path)
  */
 static int batch_regular_destination(const char *path)
 {
-    if (!path || !*path) return 0;
+    if (!path || !*path)
+        return 0;
 #ifdef _WIN32
     DWORD attrs = GetFileAttributesA(path);
     if (attrs == INVALID_FILE_ATTRIBUTES)
@@ -327,8 +341,8 @@ static int batch_regular_destination(const char *path)
         DWORD error = GetLastError();
         return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
     }
-    return !(attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT |
-                      FILE_ATTRIBUTE_DEVICE));
+    return !(attrs &
+             (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DEVICE));
 #else
     struct stat status;
     if (lstat(path, &status) == 0)
@@ -365,7 +379,8 @@ static FILE *batch_open_stage(const char *destination, char **staging)
     if (len > SIZE_MAX - sizeof(".tmp.XXXXXX"))
         return NULL;
     char *path = malloc(len + sizeof(".tmp.XXXXXX"));
-    if (!path) return NULL;
+    if (!path)
+        return NULL;
     snprintf(path, len + sizeof(".tmp.XXXXXX"), "%s.tmp.XXXXXX", destination);
     int fd = mkstemp(path);
     if (fd < 0)
@@ -374,7 +389,8 @@ static FILE *batch_open_stage(const char *destination, char **staging)
         return NULL;
     }
     FILE *stream = fdopen(fd, "w");
-    if (!stream) close(fd);
+    if (!stream)
+        close(fd);
 #endif
     if (!stream)
     {
@@ -388,12 +404,11 @@ static FILE *batch_open_stage(const char *destination, char **staging)
 
 static int batch_publish_stage(const char *staging, const char *destination)
 {
-    if (!batch_safe_output_target(destination) ||
-        !batch_regular_destination(destination))
+    if (!batch_safe_output_target(destination) || !batch_regular_destination(destination))
         return 0;
 #ifdef _WIN32
-    return MoveFileExA(staging, destination,
-                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    return MoveFileExA(staging, destination, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) !=
+           0;
 #else
     return rename(staging, destination) == 0;
 #endif
@@ -409,8 +424,7 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
     /* if: comprueba rutaEntrada == NULL antes de ejecutar esta rama. */
     if (rutaEntrada == NULL)
         return 0;
-    if (!batch_safe_output_target(rutaSalida) ||
-        !batch_safe_output_target(rutaLog) ||
+    if (!batch_safe_output_target(rutaSalida) || !batch_safe_output_target(rutaLog) ||
         batch_is_same_existing_file(rutaEntrada, rutaSalida) ||
         batch_is_same_existing_file(rutaEntrada, rutaLog) ||
         batch_is_same_existing_file(rutaSalida, rutaLog))
@@ -463,13 +477,18 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             char *cols[4] = {NULL, NULL, NULL, NULL};
             if (invalid || !batch_split(linea, cols))
             {
-                const char *row[] = {"", "", "", "ERROR", progvoraz_tr("fila invalida", "invalid row")};
+                const char *row[] = {"", "", "", "ERROR",
+                                     progvoraz_tr("fila invalida", "invalid row")};
                 ok = csv_write_row(out, row, 5);
                 logger_error("Line %zu: invalid CSV row", lineno);
                 free(linea);
                 continue;
             }
-            if (!*cols[0] && !cols[1]) { free(linea); continue; }
+            if (!*cols[0] && !cols[1])
+            {
+                free(linea);
+                continue;
+            }
 
             char modo = cols[0] && cols[0][0] ? (char)tolower((unsigned char)cols[0][0]) : 'a';
             char *moneda = cols[1] ? cols[1] : "";
@@ -498,7 +517,8 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             /* Normal flow: cargar denominaciones (y stock si modo b/c). */
             if (!valid_batch_mode(cols[0]))
             {
-                const char *row[] = {"", "", monto_txt, "ERROR", progvoraz_tr("modo invalido", "invalid mode")};
+                const char *row[] = {"", "", monto_txt, "ERROR",
+                                     progvoraz_tr("modo invalido", "invalid mode")};
                 ok = csv_write_row(out, row, 5);
                 free(linea);
                 continue;
@@ -572,7 +592,8 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
                 if (max_m == (size_t)-1)
                     found = calcular_cambio_optimo_stock(&monto, &denom, &stock, &sol);
                 else
-                    found = calcular_cambio_optimo_stock_con_rango(&monto, &denom, &stock, min_m, max_m, &sol);
+                    found = calcular_cambio_optimo_stock_con_rango(&monto, &denom, &stock, min_m,
+                                                                   max_m, &sol);
             }
 
             /* if: comprueba found antes de ejecutar esta rama. */
@@ -615,7 +636,8 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
                    batch_is_same_existing_file(rutaLog, rutaSalida) ||
                    !batch_publish_stage(staging, rutaSalida)))
             ok = 0;
-        if (!ok) remove(staging);
+        if (!ok)
+            remove(staging);
         free(staging);
     }
     return ok;
@@ -642,7 +664,8 @@ int batch_process_stream(const char *rutaLog)
     int previous_mode = _setmode(_fileno(stdin), _O_BINARY);
     if (previous_mode == -1)
     {
-        if (rutaLog) logger_close();
+        if (rutaLog)
+            logger_close();
         return 0;
     }
 #endif
@@ -664,7 +687,11 @@ int batch_process_stream(const char *rutaLog)
             free(linea);
             continue;
         }
-        if (!*cols[0] && !cols[1]) { free(linea); continue; }
+        if (!*cols[0] && !cols[1])
+        {
+            free(linea);
+            continue;
+        }
 
         char modo = cols[0] && cols[0][0] ? (char)tolower((unsigned char)cols[0][0]) : 'a';
         char *moneda = cols[1] ? cols[1] : "";
@@ -691,7 +718,8 @@ int batch_process_stream(const char *rutaLog)
 
         if (!valid_batch_mode(cols[0]))
         {
-            const char *row[] = {"", "", monto_txt, "ERROR", progvoraz_tr("modo invalido", "invalid mode")};
+            const char *row[] = {"", "", monto_txt, "ERROR",
+                                 progvoraz_tr("modo invalido", "invalid mode")};
             ok = csv_write_row(stdout, row, 5);
             free(linea);
             continue;
@@ -766,7 +794,8 @@ int batch_process_stream(const char *rutaLog)
             if (max_m == (size_t)-1)
                 found = calcular_cambio_optimo_stock(&monto, &denom, &stock, &sol);
             else
-                found = calcular_cambio_optimo_stock_con_rango(&monto, &denom, &stock, min_m, max_m, &sol);
+                found = calcular_cambio_optimo_stock_con_rango(&monto, &denom, &stock, min_m, max_m,
+                                                               &sol);
         }
 
         /* if: comprueba found antes de ejecutar esta rama. */
@@ -792,9 +821,11 @@ int batch_process_stream(const char *rutaLog)
     /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (rutaLog && !logger_close_checked())
         ok = 0;
-    if (fflush(stdout) != 0) ok = 0;
+    if (fflush(stdout) != 0)
+        ok = 0;
 #ifdef _WIN32
-    if (_setmode(_fileno(stdin), previous_mode) == -1) ok = 0;
+    if (_setmode(_fileno(stdin), previous_mode) == -1)
+        ok = 0;
 #endif
     return ok;
 }
