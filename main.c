@@ -12,6 +12,7 @@
 #include "algoritmo_cambio.h"
 #include "change_preview.h"
 #include "gui_launcher.h"
+#include "inventory_cli.h"
 #include "progvoraz_locale.h"
 
 // Explicación del propósito de cada variable de este archivo, función por función:
@@ -64,6 +65,9 @@ static void print_help(const char *prog)
            progvoraz_tr("Iniciar servidor HTTP local.", "Start the local HTTP server."));
     printf("  --port <n>        %s\n", progvoraz_tr("Puerto para --server (por defecto 8080).",
                                                     "Port for --server (default 8080)."));
+    printf("  --snapshot-stock FILE --restore-stock FILE\n");
+    printf("  --specific CURRENCY RECEIVED_CSV RETURNED_CSV [--specific-stock]\n");
+    printf("  --history [--tail N] --summary CURRENCY\n");
     printf("  --preview-change CURRENCY AMOUNT limited|unlimited MIN MAX|unbounded\n");
     printf("  --convert <origen> <destino> <monto_centimos>\n");
     printf("                    %s\n",
@@ -126,6 +130,10 @@ int main(int argc, char **argv)
     const char *convert_to = NULL;
     const char *convert_amount = NULL; /* in cents */
     int convert_use_stock = 0;
+    const char *summary = NULL, *snapshot = NULL, *restore = NULL;
+    const char *specific = NULL, *incoming = NULL, *outgoing = NULL;
+    const char *tail = NULL;
+    int history = 0, specific_stock = 0;
 
     progvoraz_locale_init_from_env();
     for (int i = 1; i < argc; i++)
@@ -135,39 +143,57 @@ int main(int argc, char **argv)
             lang_code = argv[++i];
             progvoraz_locale_set_from_code(lang_code);
         }
+        else if (strcmp(argv[i], "--summary") == 0 ||
+                 strcmp(argv[i], "--snapshot-stock") == 0 ||
+                 strcmp(argv[i], "--restore-stock") == 0 || strcmp(argv[i], "--tail") == 0)
+        {
+            const char *flag = argv[i];
+            if (i + 1 >= argc || !argv[i + 1][0] || strncmp(argv[i + 1], "--", 2) == 0)
+                return cli_error("Falta argumento de inventario");
+            const char *value = argv[++i];
+            if (strcmp(flag, "--summary") == 0)
+                summary = value;
+            else if (strcmp(flag, "--snapshot-stock") == 0)
+                snapshot = value;
+            else if (strcmp(flag, "--restore-stock") == 0)
+                restore = value;
+            else
+                tail = value;
+        }
+        else if (strcmp(argv[i], "--history") == 0)
+            history = 1;
+        else if (strcmp(argv[i], "--specific-stock") == 0)
+            specific_stock = 1;
+        else if (strcmp(argv[i], "--specific") == 0)
+        {
+            if (i + 3 >= argc)
+                return cli_error("Se requiere moneda y dos listas de cantidades");
+            specific = argv[++i];
+            incoming = argv[++i];
+            outgoing = argv[++i];
+        }
         else if (strcmp(argv[i], "--input") == 0 && i + 1 < argc)
             input = argv[++i];
-        /* if: comprueba strcmp(argv[i], "--output") == 0 && i + 1 < argc antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--output") == 0 && i + 1 < argc)
             output = argv[++i];
-        /* if: comprueba strcmp(argv[i], "--log") == 0 && i + 1 < argc antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--log") == 0 && i + 1 < argc)
             logpath = argv[++i];
-        /* if: comprueba strcmp(argv[i], "--config") == 0 && i + 1 < argc antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc)
             configpath = argv[++i];
-        /* if: comprueba strcmp(argv[i], "--gui") == 0 antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--gui") == 0 || strcmp(argv[i], "gui") == 0)
             gui_flag = 1;
-        /* if: comprueba strcmp(argv[i], "--docker") == 0 antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--docker") == 0 || strcmp(argv[i], "--stream") == 0)
             docker_flag = 1;
-        /* if: comprueba strcmp(argv[i], "--json") == 0 antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--json") == 0)
             json_flag = 1;
-        /* if: comprueba strcmp(argv[i], "--export-stock-json") == 0 && i + 1 < argc antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--export-stock-json") == 0 && i + 1 < argc)
             export_stock_json_path = argv[++i];
-        /* if: comprueba strcmp(argv[i], "--export-report") == 0 && i + 1 < argc antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--export-report") == 0 && i + 1 < argc)
             export_report_path = argv[++i];
-        /* if: comprueba strcmp(argv[i], "--server") == 0 antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--server") == 0)
             server_flag = 1;
-        /* if: comprueba strcmp(argv[i], "--port") == 0 && i + 1 < argc antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--port") == 0 && i + 1 < argc)
             server_port = argv[++i];
-        /* if: comprueba strcmp(argv[i], "--convert") == 0 && i + 3 < argc antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--convert") == 0 && i + 3 < argc)
         {
             convert_flag = 1;
@@ -180,18 +206,15 @@ int main(int argc, char **argv)
             fprintf(stderr, "--convert requiere moneda origen, destino e importe.\n");
             return 2;
         }
-        /* if: comprueba strcmp(argv[i], "--convert-stock") == 0 antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--convert-stock") == 0)
         {
             convert_use_stock = 1;
         }
-        /* if: comprueba strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-v") == 0 antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-v") == 0)
         {
             print_version();
             return 0;
         }
-        /* if: comprueba strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0 antes de continuar con esta alternativa. */
         else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0)
         {
             print_help(argv[0]);
@@ -215,6 +238,19 @@ int main(int argc, char **argv)
     if (lang_code != NULL)
         setenv("PROGVORAZ_LANG", progvoraz_lang_code(), 1);
 #endif
+
+    if ((tail && !history) || (specific_stock && !specific))
+        return cli_error("Opcion de inventario sin operacion");
+    if (restore)
+        return restaurar_snapshot_stock(restore) ? 0 : cli_error("Snapshot no valido");
+    if (snapshot)
+        return crear_snapshot_stock(snapshot) ? 0 : cli_error("No se pudo crear snapshot");
+    if (history)
+        return cli_history(tail);
+    if (summary)
+        return cli_summary(summary);
+    if (specific)
+        return cli_specific(specific, incoming, outgoing, specific_stock);
 
     /* Operaciones no interactivas adicionales: exportar stock JSON o reporte. */
     if (export_stock_json_path)
