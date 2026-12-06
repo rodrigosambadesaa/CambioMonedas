@@ -27,6 +27,7 @@
 #include <errno.h>
 #endif
 #include "moneda_gestion.h"
+#include "monetary_vector.h"
 #include "stock_text_reader.h"
 
 #define MAX_TOKEN 256
@@ -450,32 +451,6 @@ cleanup:
     return ok;
 }
 
-/* Validate count vectors and compute their exact monetary value. The
- * denominator snapshot belongs to the lock-held transaction, not the UI.
- */
-static int valor_vector(const BigIntArray *denom, const BigIntArray *counts, BigInt *total)
-{
-    if (!denom || !counts || !counts->items || denom->len != counts->len ||
-        !bigint_init(total, "0"))
-        return 0;
-    for (size_t i = 0; i < denom->len; ++i)
-    {
-        BigInt partial = {0}, next = {0};
-        int ok = stock_text_digits(counts->items[i].digits) &&
-                 bigint_multiply(&denom->items[i], &counts->items[i], &partial) &&
-                 bigint_add(total, &partial, &next);
-        bigint_free(&partial);
-        if (!ok)
-        {
-            bigint_free(&next);
-            return 0;
-        }
-        bigint_free(total);
-        *total = next;
-    }
-    return 1;
-}
-
 /* One implementation for consumption and value-preserving exchange.
  * The received vector is optional only for consumption. All changes remain
  * private until the complete updated stock has been successfully published.
@@ -496,11 +471,11 @@ static int modificar_vectores_bajo_transaccion(const char *nombreMoneda,
 
     if (!cargar_denominaciones_moneda(nombreMoneda, &denom) ||
         !cargar_stock_moneda(nombreMoneda, &stock) || !validar_vectores_moneda(&denom, &stock) ||
-        !valor_vector(&denom, entregadas, &outgoing))
+        !monetary_value(&denom, entregadas, &outgoing))
         goto cleanup;
 
     if (recibidas &&
-        (!valor_vector(&denom, recibidas, &incoming) || bigint_compare(&incoming, &outgoing) != 0))
+        (!monetary_value(&denom, recibidas, &incoming) || bigint_compare(&incoming, &outgoing) != 0))
         goto cleanup;
 
     for (size_t i = 0; i < stock.len; ++i)
@@ -967,50 +942,23 @@ int exportar_reporte_global(const char *rutaReporte)
         BigIntArray stock = {0};
         BigInt total_piezas = {0};
         BigInt total_valor = {0};
-        size_t j;
 
         if (!cargar_denominaciones_moneda(monedas[i], &denom) ||
-            !cargar_stock_moneda(monedas[i], &stock) || denom.len == 0 || stock.len != denom.len)
+            !cargar_stock_moneda(monedas[i], &stock) || !validar_vectores_moneda(&denom, &stock))
         {
             bigint_array_free(&denom);
             bigint_array_free(&stock);
             continue;
         }
 
-        if (!bigint_init(&total_piezas, "0") || !bigint_init(&total_valor, "0"))
+        if (!monetary_piece_count(&stock, &total_piezas) ||
+            !monetary_value(&denom, &stock, &total_valor))
         {
             bigint_array_free(&denom);
             bigint_array_free(&stock);
             bigint_free(&total_piezas);
             bigint_free(&total_valor);
             goto cleanup;
-        }
-
-        for (j = 0; j < denom.len; j++)
-        {
-            BigInt nuevo_total_piezas = {0};
-            BigInt parcial_valor = {0};
-            BigInt nuevo_total_valor = {0};
-
-            if (!bigint_add(&total_piezas, &stock.items[j], &nuevo_total_piezas) ||
-                !bigint_multiply(&denom.items[j], &stock.items[j], &parcial_valor) ||
-                !bigint_add(&total_valor, &parcial_valor, &nuevo_total_valor))
-            {
-                bigint_free(&nuevo_total_piezas);
-                bigint_free(&parcial_valor);
-                bigint_free(&nuevo_total_valor);
-                bigint_array_free(&denom);
-                bigint_array_free(&stock);
-                bigint_free(&total_piezas);
-                bigint_free(&total_valor);
-                goto cleanup;
-            }
-
-            bigint_free(&total_piezas);
-            total_piezas = nuevo_total_piezas;
-            bigint_free(&total_valor);
-            total_valor = nuevo_total_valor;
-            bigint_free(&parcial_valor);
         }
 
         fprintf(fp,

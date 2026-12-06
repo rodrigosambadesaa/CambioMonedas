@@ -1,3 +1,4 @@
+#include "monetary_vector.h"
 #ifdef _WIN32
 #include <ctype.h>
 #include <stdio.h>
@@ -996,46 +997,6 @@ static int aplicar_cambio_stock_lote(int esSuma)
     return 1;
 }
 
-/* calcular_total_valor: Ejecuta logica del algoritmo o calculos matematicos y de stock. */
-static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *cantidades,
-                                BigInt *total)
-{
-    BigInt acumulado = {0};
-
-    if (denom == NULL || cantidades == NULL || total == NULL)
-        return 0;
-    if (denom->len != cantidades->len)
-        return 0;
-
-    if (!bigint_init(&acumulado, "0"))
-        return 0;
-
-    for (size_t i = 0; i < denom->len; i++)
-    {
-        BigInt parcial = {0};
-        BigInt nuevo = {0};
-
-        if (bigint_is_zero(&cantidades->items[i]))
-            continue;
-
-        if (!bigint_multiply(&denom->items[i], &cantidades->items[i], &parcial) ||
-            !bigint_add(&acumulado, &parcial, &nuevo))
-        {
-            bigint_free(&parcial);
-            bigint_free(&acumulado);
-            return 0;
-        }
-
-        bigint_free(&parcial);
-        bigint_free(&acumulado);
-        acumulado = nuevo;
-    }
-
-    bigint_free(total);
-    *total = acumulado;
-    return 1;
-}
-
 static int mostrar_resumen_moneda_gui(void)
 {
     char mensaje[2048];
@@ -1084,34 +1045,8 @@ static int mostrar_resumen_moneda_gui(void)
     {
         BigInt totalPiezas = {0};
         BigInt totalValor = {0};
-        int ok = 1;
-
-        if (!bigint_init(&totalPiezas, "0") || !bigint_init(&totalValor, "0"))
-            ok = 0;
-
-        for (i = 0; ok && i < g_denom.len; i++)
-        {
-            BigInt nuevoTotalPiezas = {0};
-            BigInt parcialValor = {0};
-            BigInt nuevoTotalValor = {0};
-
-            if (!bigint_add(&totalPiezas, &g_stock.items[i], &nuevoTotalPiezas) ||
-                !bigint_multiply(&g_denom.items[i], &g_stock.items[i], &parcialValor) ||
-                !bigint_add(&totalValor, &parcialValor, &nuevoTotalValor))
-            {
-                bigint_free(&nuevoTotalPiezas);
-                bigint_free(&parcialValor);
-                bigint_free(&nuevoTotalValor);
-                ok = 0;
-                break;
-            }
-
-            bigint_free(&totalPiezas);
-            bigint_free(&totalValor);
-            totalPiezas = nuevoTotalPiezas;
-            totalValor = nuevoTotalValor;
-            bigint_free(&parcialValor);
-        }
+        int ok = monetary_piece_count(&g_stock, &totalPiezas) &&
+                 monetary_value(&g_denom, &g_stock, &totalValor);
 
         if (!ok)
         {
@@ -1264,8 +1199,8 @@ static int aplicar_cambio_especifico(void)
         return 0;
     }
 
-    if (!calcular_total_valor(&g_denom, &entradas, &totalEntrada) ||
-        !calcular_total_valor(&g_denom, &devolucion, &totalDevolucion))
+    if (!monetary_value(&g_denom, &entradas, &totalEntrada) ||
+        !monetary_value(&g_denom, &devolucion, &totalDevolucion))
     {
         mostrar_error("Cambio especifico", "No se pudieron calcular los totales.");
         bigint_array_free(&entradas);

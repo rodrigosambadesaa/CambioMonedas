@@ -21,6 +21,8 @@ MODULES = [
     ("algoritmo_cambio.h", ("algoritmo_cambio.h",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
     ("bigint.c", ("bigint.cpp",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
     ("bigint_decimal_impl.h", ("bigint_decimal_impl.h",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
+    ("monetary_vector.h", ("monetary_vector.h",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
+    ("tests/test_monetary_vector.c", ("tests/test_monetary_vector.cpp",), ("ProgVorazCs.Tests/MonetaryVectorTests.cs",)),
     ("bigint.h", ("bigint.h",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
     ("batch_cli.c", ("batch_cli.cpp", "portable_cli.cpp"), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
     ("batch_cli.h", ("batch_cli.h", "portable_cli.h"), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
@@ -112,6 +114,7 @@ NATIVE_EXACT = (
     "tests/test_stock_precision.c", "tests/test_vector_dinamico.c",
     "tests/test_algorithm_boundary_oracle.c", "tests/test_bigint_single_coin.c",
     "progvoraz_locale.c", "tests/test_locale.c", "csv_field_escape.h", "tests/test_csv_io.c",
+    "monetary_vector.h", "tests/test_monetary_vector.c", "app_console.h",
 )
 
 

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "moneda_gestion.h"
+#include "monetary_vector.h"
 #include "progvoraz_locale.h"
 
 static int cli_error(const char *message)
@@ -21,31 +22,13 @@ static int cli_load_inventory(const char *key, BigIntArray *denom, BigIntArray *
            cargar_stock_moneda(key, stock) && validar_vectores_moneda(denom, stock);
 }
 
-static int cli_total(const BigIntArray *denom, const BigIntArray *counts, BigInt *total)
-{
-    if (!bigint_init(total, "0"))
-        return 0;
-    for (size_t i = 0; i < denom->len; ++i)
-    {
-        BigInt product = {0};
-        int ok = bigint_multiply(&denom->items[i], &counts->items[i], &product) &&
-                 bigint_add(total, &product, total);
-        bigint_free(&product);
-        if (!ok)
-            return 0;
-    }
-    return 1;
-}
-
 static int cli_summary(const char *currency)
 {
     const char *key = progvoraz_map_currency_key(currency);
     BigIntArray denom = {0}, stock = {0};
     BigInt pieces = {0}, total = {0};
     int ok = cli_load_inventory(key, &denom, &stock) &&
-             bigint_init(&pieces, "0") && cli_total(&denom, &stock, &total);
-    for (size_t i = 0; ok && i < stock.len; ++i)
-        ok = bigint_add(&pieces, &stock.items[i], &pieces);
+             monetary_piece_count(&stock, &pieces) && monetary_value(&denom, &stock, &total);
     if (ok)
         printf("Moneda=%s Denominaciones=%zu Min=%s Max=%s Piezas=%s ValorCentimos=%s\n",
                key, denom.len, denom.items[denom.len - 1].digits, denom.items[0].digits,
@@ -89,8 +72,8 @@ static int cli_specific(const char *currency, const char *incoming, const char *
     int ok = cli_load_inventory(key, &denom, &stock) &&
              cli_parse_counts(incoming, denom.len, &received) &&
              cli_parse_counts(outgoing, denom.len, &returned) &&
-             cli_total(&denom, &received, &in_value) &&
-             cli_total(&denom, &returned, &out_value) &&
+             monetary_value(&denom, &received, &in_value) &&
+             monetary_value(&denom, &returned, &out_value) &&
              bigint_compare(&in_value, &out_value) == 0;
     if (ok && use_stock)
         ok = intercambiar_stock_moneda_transaccional(key, &received, &returned, &updated);
