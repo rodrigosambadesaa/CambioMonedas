@@ -1,3 +1,5 @@
+#include "console_text.h"
+#include "coin_range.h"
 #include "monetary_vector.h"
 /*
  * app_console.c
@@ -47,7 +49,6 @@ static void registrar_historial(const char *mensaje)
 static void dibujar_linea(void);
 static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion,
                                const BigIntArray *stock, int usarStock);
-static void a_minusculas(char *texto);
 #define TR(es, en) progvoraz_tr((es), (en))
 /* Implementation moved here so wrapper can call it without forward-declaration issues. */
 static void imprimir_resultado(const BigIntArray *monedas, const BigIntArray *solucion,
@@ -224,16 +225,24 @@ static char *leer_linea_dinamica(void)
 }
 
 /* leer_linea: Lee una linea desde teclado limitando la cantidad de caracteres y limpiando saltos. */
-static int leer_linea(char *buffer, size_t tam)
+static int leer_linea_validada(char *buffer, size_t tam, int validar)
 {
     while (1)
     {
         char comando[64];
 
-        if (fgets(buffer, (int)tam, stdin) == NULL)
-            return 0;
-
-        buffer[strcspn(buffer, "\r\n")] = '\0';
+        if (validar)
+        {
+            int estado = coin_range_read_line(stdin, buffer, tam);
+            if (estado != 1)
+                return estado;
+        }
+        else
+        {
+            if (fgets(buffer, (int)tam, stdin) == NULL)
+                return 0;
+            buffer[strcspn(buffer, "\r\n")] = '\0';
+        }
 
         strncpy(comando, buffer, sizeof(comando) - 1);
         comando[sizeof(comando) - 1] = '\0';
@@ -254,99 +263,9 @@ static int leer_linea(char *buffer, size_t tam)
     }
 }
 
-/* a_minusculas: Modifica in-place un string para que todo sea lowercase. */
-static void a_minusculas(char *texto)
+static int leer_linea(char *buffer, size_t tam)
 {
-    size_t i;
-
-    if (texto == NULL)
-        return;
-
-    for (i = 0; texto[i] != '\0'; i++)
-        texto[i] = (char)tolower((unsigned char)texto[i]);
-}
-
-/*
- * Normaliza texto de clave para comparacion con archivos:
- * - pasa a minusculas
- * - elimina acentos comunes (UTF-8 y Latin-1/CP1252)
- */
-static void normalizar_clave(const char *origen, char *destino, size_t tamDestino)
-{
-    size_t i = 0;
-    size_t j = 0;
-
-    if (destino == NULL || tamDestino == 0)
-        return;
-
-    destino[0] = '\0';
-    if (origen == NULL)
-        return;
-
-    /* Bucle principal: recorre cada byte del string ingresado. */
-    while (origen[i] != '\0' && j + 1 < tamDestino)
-    {
-        unsigned char c = (unsigned char)origen[i];
-
-        /* Detecta el primer byte del prefijo UTF-8 para vocales acentuadas comunes (0xC3). */
-        if (c == 0xC3 && origen[i + 1] != '\0')
-        {
-            unsigned char s = (unsigned char)origen[i + 1];
-            char reemplazo = '\0';
-
-            if (s == 0xA1 || s == 0x81)
-                reemplazo = 'a';
-
-            else if (s == 0xA9 || s == 0x89)
-                reemplazo = 'e';
-
-            else if (s == 0xAD || s == 0x8D)
-                reemplazo = 'i';
-
-            else if (s == 0xB3 || s == 0x93)
-                reemplazo = 'o';
-
-            else if (s == 0xBA || s == 0x9A || s == 0xBC || s == 0x9C)
-                reemplazo = 'u';
-
-            else if (s == 0xB1 || s == 0x91)
-                reemplazo = 'n';
-
-            /* Si se determino una traduccion... */
-            if (reemplazo != '\0')
-            {
-                destino[j++] = reemplazo;
-                i += 2;
-                continue;
-            }
-        }
-
-        // Tabla de normalizacion rapida por bytes sueltos (para CP1252 o restos).
-        if (c == 0xE1 || c == 0xC1 || c == 0xA0)
-            destino[j++] = 'a';
-
-        else if (c == 0xE9 || c == 0xC9 || c == 0x82 || c == 0x90)
-            destino[j++] = 'e';
-
-        else if (c == 0xED || c == 0xCD || c == 0xA1 || c == 0xD6)
-            destino[j++] = 'i';
-
-        else if (c == 0xF3 || c == 0xD3 || c == 0xA2 || c == 0xE0)
-            destino[j++] = 'o';
-
-        else if (c == 0xFA || c == 0xDA || c == 0xFC || c == 0xDC || c == 0xA3 || c == 0x81 ||
-                 c == 0x9A)
-            destino[j++] = 'u';
-
-        else if (c == 0xF1 || c == 0xD1 || c == 0xA4 || c == 0xA5)
-            destino[j++] = 'n';
-        else
-            destino[j++] = (char)tolower(c);
-
-        i++;
-    }
-
-    destino[j] = '\0';
+    return leer_linea_validada(buffer, tam, 0);
 }
 
 /* es_token_denominacion: Valida si la palabra leida es un numero natural o un flag de -1. */
@@ -1112,92 +1031,6 @@ static int pedir_subopcion_cambio(int permitir_limite)
     return 0;
 }
 
-static int parse_size_t_positivo(const char *texto, size_t *valor_out)
-{
-    char *fin;
-    unsigned long long valor;
-
-    if (texto == NULL || texto[0] == '\0' || valor_out == NULL)
-        return 0;
-
-    valor = strtoull(texto, &fin, 10);
-    if (*fin != '\0' || valor == 0 || valor > (unsigned long long)((size_t)-1))
-        return 0;
-
-    *valor_out = (size_t)valor;
-    return 1;
-}
-
-static int parse_restriccion_monedas_texto(const char *entrada, size_t *min_monedas,
-                                           size_t *max_monedas)
-{
-    char limpio[128];
-    size_t i = 0;
-    size_t j = 0;
-
-    if (entrada == NULL || min_monedas == NULL || max_monedas == NULL)
-        return 0;
-
-    while (entrada[i] != '\0' && j + 1 < sizeof(limpio))
-    {
-        if (!isspace((unsigned char)entrada[i]))
-            limpio[j++] = entrada[i];
-        i++;
-    }
-    limpio[j] = '\0';
-
-    if (limpio[0] == '\0')
-        return 0;
-
-    if (limpio[0] == '=')
-    {
-        size_t exacto;
-        if (!parse_size_t_positivo(limpio + 1, &exacto))
-            return 0;
-        *min_monedas = exacto;
-        *max_monedas = exacto;
-        return 1;
-    }
-
-    {
-        char *guion = strchr(limpio, '-');
-        if (guion != NULL)
-        {
-            size_t min_v;
-            size_t max_v;
-            char izq[64];
-            char der[64];
-            size_t len_izq = (size_t)(guion - limpio);
-
-            if (len_izq == 0 || len_izq >= sizeof(izq))
-                return 0;
-
-            memcpy(izq, limpio, len_izq);
-            izq[len_izq] = '\0';
-            strncpy(der, guion + 1, sizeof(der) - 1);
-            der[sizeof(der) - 1] = '\0';
-
-            if (!parse_size_t_positivo(izq, &min_v) || !parse_size_t_positivo(der, &max_v))
-                return 0;
-            if (min_v > max_v)
-                return 0;
-
-            *min_monedas = min_v;
-            *max_monedas = max_v;
-            return 1;
-        }
-    }
-
-    {
-        size_t max_v;
-        if (!parse_size_t_positivo(limpio, &max_v))
-            return 0;
-        *min_monedas = 0;
-        *max_monedas = max_v;
-        return 1;
-    }
-}
-
 static int pedir_restriccion_monedas(size_t *min_monedas, size_t *max_monedas)
 {
     char buffer[128];
@@ -1205,8 +1038,11 @@ static int pedir_restriccion_monedas(size_t *min_monedas, size_t *max_monedas)
 
     printf("%s", TR("Restriccion de monedas (N, =N, N-M, volver, modo, gui o salir): ",
                     "Coin restriction (N, =N, N-M, back, mode, gui or exit): "));
-    if (!leer_linea(buffer, sizeof(buffer)))
+    int estado = leer_linea_validada(buffer, sizeof(buffer), 1);
+    if (estado == 0)
         return -1;
+    if (estado < 0)
+        return 0;
 
     if (buffer[0] == '\0')
         return 0;
@@ -1222,7 +1058,7 @@ static int pedir_restriccion_monedas(size_t *min_monedas, size_t *max_monedas)
     if (progvoraz_cmd_is_back(comando))
         return 2;
 
-    if (!parse_restriccion_monedas_texto(buffer, min_monedas, max_monedas))
+    if (!coin_range_parse(buffer, 0, 1, min_monedas, max_monedas))
         return 0;
 
     return 1;

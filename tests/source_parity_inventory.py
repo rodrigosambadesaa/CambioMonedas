@@ -16,6 +16,9 @@ MODULES = [
     ("main.c", ("main.cpp",), ("ProgVorazCs.Console/Program.cs", "ProgVorazCs.Console/CliHost.cs")),
     ("inventory_cli.h", ("portable_cli.cpp",), ("ProgVorazCs.Console/CliHost.cs",)),
     ("app_console.c", ("app_console.cpp",), ("ProgVorazCs.Console/app_console.cs",)),
+    ("coin_range.h", ("coin_range.h",), ("ProgVorazCs.Core/CoinRange.cs",)),
+    ("console_text.h", ("console_text.h",), ("ProgVorazCs.Core/TextKey.cs",)),
+    ("tests/test_coin_range.c", ("tests/test_coin_range.cpp",), ("ProgVorazCs.Tests/CoinRangeTests.cs",)),
     ("app_console.h", ("app_console.h",), ("ProgVorazCs.Console/app_console.cs",)),
     ("algoritmo_cambio.c", ("algoritmo_cambio.cpp",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
     ("change_dp.h", ("change_dp.h",), ("ProgVorazCs.Core/DynamicChangeEngine.cs",)),
@@ -94,6 +97,9 @@ GROUPS = [
      ("ProgVorazCs.Core/EnhancedChangeEngine.cs", "ProgVorazCs.Core/ChangeCalculator.cs",
       "ProgVorazCs.Core/ChangePreview.cs", "ProgVorazCs.Core/SpecificExchange.cs",
       "ProgVorazCs.Core/SmallChangeEngine.cs", "ProgVorazCs.Core/DynamicChangeEngine.cs")),
+    ("Console and shared input parsing", ("app_console.c", "app_console.h", "coin_range.h", "console_text.h"),
+     ("app_console.cpp", "app_console.h", "coin_range.h", "console_text.h"),
+     ("ProgVorazCs.Console/app_console.cs", "ProgVorazCs.Core/CoinRange.cs", "ProgVorazCs.Core/TextKey.cs")),
     ("Native window interface", ("gui_window.c",),
      ("gui_window.cpp",),
      ("ProgVorazCs.Gui/Form1.cs", "ProgVorazCs.Gui/Form1.Designer.cs",
@@ -121,6 +127,7 @@ NATIVE_EXACT = (
     "progvoraz_locale.c", "tests/test_locale.c", "csv_field_escape.h", "tests/test_csv_io.c",
     "monetary_vector.h", "tests/test_monetary_vector.c", "app_console.h",
     "change_small.h", "tests/test_change_small.c", "change_dp.h", "tests/test_change_dp.c",
+    "coin_range.h", "console_text.h", "tests/test_coin_range.c",
 )
 
 
