@@ -16,16 +16,13 @@
 #include <time.h>
 
 /* registrar_historial: Guarda transacciones en historial.txt */
-/* funcion registrar_historial: contiene la logica principal de esta operacion. */
 static void registrar_historial(const char *mensaje)
 {
     FILE *fp = fopen("historial.txt", "a");
-    /* if: comprueba fp antes de ejecutar esta rama. */
     if (fp)
     {
         time_t t = time(NULL);
         struct tm *tm_info = localtime(&t);
-        /* if: comprueba tm_info antes de ejecutar esta rama. */
         if (tm_info)
         {
             fprintf(fp, "[%04d-%02d-%02d %02d:%02d:%02d] %s\n", tm_info->tm_year + 1900,
@@ -36,13 +33,11 @@ static void registrar_historial(const char *mensaje)
     }
 }
 
-/* funcion registrar_historialf: contiene la logica principal de esta operacion. */
 static void registrar_historialf(const char *fmt, ...)
 {
     char mensaje[512];
     va_list args;
 
-    /* if: comprueba fmt == NULL antes de ejecutar esta rama. */
     if (fmt == NULL)
         return;
 
@@ -52,21 +47,18 @@ static void registrar_historialf(const char *fmt, ...)
     registrar_historial(mensaje);
 }
 
-/* funcion mostrar_historial_transacciones: contiene la logica principal de esta operacion. */
 static void mostrar_historial_transacciones(void)
 {
     FILE *fp = fopen("historial.txt", "r");
     char linea[256];
 
     printf("\n--- HISTORIAL DE TRANSACCIONES ---\n");
-    /* if: comprueba !fp antes de ejecutar esta rama. */
     if (!fp)
     {
         printf("No hay transacciones registradas.\n");
     }
     else
     {
-        /* while: repite el bloque mientras se cumpla fgets(linea, sizeof(linea), fp). */
         while (fgets(linea, sizeof(linea), fp))
             printf("%s", linea);
         fclose(fp);
@@ -74,28 +66,22 @@ static void mostrar_historial_transacciones(void)
     printf("----------------------------------\n\n");
 }
 
-/* funcion pausar_pantalla: contiene la logica principal de esta operacion. */
 static void pausar_pantalla(void)
 {
     char buffer[8];
 
     printf("Presione Enter para continuar...");
-    /* if: comprueba fgets(buffer, (int)sizeof(buffer), stdin) == NULL antes de ejecutar esta rama. */
     if (fgets(buffer, (int)sizeof(buffer), stdin) == NULL)
         clearerr(stdin);
 }
 
-/* funcion ejecutar_operacion_global: contiene la logica principal de esta operacion. */
 static void ejecutar_operacion_global(const char *accion)
 {
-    /* if: comprueba accion == NULL antes de ejecutar esta rama. */
     if (accion == NULL)
         return;
 
-    /* if: comprueba strcmp(accion, "snapshot") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "snapshot") == 0)
     {
-        /* if: comprueba crear_snapshot_stock("stock_snapshot.txt") antes de ejecutar esta rama. */
         if (crear_snapshot_stock("stock_snapshot.txt"))
         {
             printf("Snapshot creado: stock_snapshot.txt\n");
@@ -108,10 +94,8 @@ static void ejecutar_operacion_global(const char *accion)
         return;
     }
 
-    /* if: comprueba strcmp(accion, "restaurar") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "restaurar") == 0)
     {
-        /* if: comprueba restaurar_snapshot_stock("stock_snapshot.txt") antes de ejecutar esta rama. */
         if (restaurar_snapshot_stock("stock_snapshot.txt"))
         {
             printf("Stock restaurado desde stock_snapshot.txt\n");
@@ -124,10 +108,8 @@ static void ejecutar_operacion_global(const char *accion)
         return;
     }
 
-    /* if: comprueba strcmp(accion, "reporte") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "reporte") == 0)
     {
-        /* if: comprueba exportar_reporte_global("reporte_global.txt") antes de ejecutar esta rama. */
         if (exportar_reporte_global("reporte_global.txt"))
         {
             printf("Reporte global generado: reporte_global.txt\n");
@@ -140,10 +122,8 @@ static void ejecutar_operacion_global(const char *accion)
         return;
     }
 
-    /* if: comprueba strcmp(accion, "json") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "json") == 0)
     {
-        /* if: comprueba export_stock_json("stock_out.json") antes de ejecutar esta rama. */
         if (export_stock_json("stock_out.json"))
         {
             printf("Stock exportado en JSON a stock_out.json\n");
@@ -212,19 +192,15 @@ static char *leer_linea_dinamica(void)
 }
 
 /* leer_linea: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion leer_linea: contiene la logica principal de esta operacion. */
 static int leer_linea(char *buffer, size_t tam)
 {
-    /* if: comprueba buffer == NULL || tam == 0 antes de ejecutar esta rama. */
     if (buffer == NULL || tam == 0)
         return 0;
 
-    /* while: repite el bloque mientras se cumpla 1. */
     while (1)
     {
         char comando[64];
 
-        /* if: comprueba fgets(buffer, (int)tam, stdin) == NULL antes de ejecutar esta rama. */
         if (fgets(buffer, (int)tam, stdin) == NULL)
             return 0;
 
@@ -234,10 +210,8 @@ static int leer_linea(char *buffer, size_t tam)
         comando[sizeof(comando) - 1] = '\0';
         a_minusculas(comando);
 
-        /* if: comprueba strcmp(comando, "gui") == 0 antes de ejecutar esta rama. */
         if (strcmp(comando, "gui") == 0)
         {
-            /* if: comprueba progvoraz_launch_gui_nonblocking() antes de ejecutar esta rama. */
             if (progvoraz_launch_gui_nonblocking())
                 printf("%s\n", TR("Interfaz GUI lanzada en segundo plano.",
                                   "GUI launched in the background."));
@@ -251,18 +225,15 @@ static int leer_linea(char *buffer, size_t tam)
     }
 }
 
-/* funcion parse_size_t_positivo_gui: contiene la logica principal de esta operacion. */
 static int parse_size_t_positivo_gui(const char *texto, size_t *valor_out)
 {
     char *fin;
     unsigned long long valor;
 
-    /* if: comprueba texto == NULL || texto[0] == '\0' || valor_out == NULL antes de ejecutar esta rama. */
     if (texto == NULL || texto[0] == '\0' || valor_out == NULL)
         return 0;
 
     valor = strtoull(texto, &fin, 10);
-    /* if: comprueba *fin != '\0' || valor == 0 || valor > (unsigned long long)((size_t)-1) antes de ejecutar esta rama. */
     if (*fin != '\0' || valor == 0 || valor > (unsigned long long)((size_t)-1))
         return 0;
 
@@ -270,36 +241,29 @@ static int parse_size_t_positivo_gui(const char *texto, size_t *valor_out)
     return 1;
 }
 
-/* funcion parse_restriccion_gui: contiene la logica principal de esta operacion. */
 static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_t *max_monedas)
 {
     char limpio[128];
     size_t i = 0;
     size_t j = 0;
 
-    /* if: comprueba entrada == NULL || min_monedas == NULL || max_monedas == NULL antes de ejecutar esta rama. */
     if (entrada == NULL || min_monedas == NULL || max_monedas == NULL)
         return 0;
 
-    /* while: repite el bloque mientras se cumpla entrada[i] != '\0' && j + 1 < sizeof(limpio). */
     while (entrada[i] != '\0' && j + 1 < sizeof(limpio))
     {
-        /* if: comprueba !isspace((unsigned char)entrada[i]) antes de ejecutar esta rama. */
         if (!isspace((unsigned char)entrada[i]))
             limpio[j++] = entrada[i];
         i++;
     }
     limpio[j] = '\0';
 
-    /* if: comprueba limpio[0] == '\0' antes de ejecutar esta rama. */
     if (limpio[0] == '\0')
         return 0;
 
-    /* if: comprueba limpio[0] == '=' antes de ejecutar esta rama. */
     if (limpio[0] == '=')
     {
         size_t exacto;
-        /* if: comprueba !parse_size_t_positivo_gui(limpio + 1, &exacto) antes de ejecutar esta rama. */
         if (!parse_size_t_positivo_gui(limpio + 1, &exacto))
             return 0;
         *min_monedas = exacto;
@@ -309,7 +273,6 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
 
     {
         char *guion = strchr(limpio, '-');
-        /* if: comprueba guion != NULL antes de ejecutar esta rama. */
         if (guion != NULL)
         {
             char izq[64];
@@ -318,7 +281,6 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
             size_t max_v;
             size_t len_izq = (size_t)(guion - limpio);
 
-            /* if: comprueba len_izq == 0 || len_izq >= sizeof(izq) antes de ejecutar esta rama. */
             if (len_izq == 0 || len_izq >= sizeof(izq))
                 return 0;
 
@@ -327,10 +289,8 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
             strncpy(der, guion + 1, sizeof(der) - 1);
             der[sizeof(der) - 1] = '\0';
 
-            /* if: comprueba !parse_size_t_positivo_gui(izq, &min_v) || !parse_size_t_positivo_gui... antes de ejecutar esta rama. */
             if (!parse_size_t_positivo_gui(izq, &min_v) || !parse_size_t_positivo_gui(der, &max_v))
                 return 0;
-            /* if: comprueba min_v > max_v antes de ejecutar esta rama. */
             if (min_v > max_v)
                 return 0;
 
@@ -342,7 +302,6 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
 
     {
         size_t max_v;
-        /* if: comprueba !parse_size_t_positivo_gui(limpio, &max_v) antes de ejecutar esta rama. */
         if (!parse_size_t_positivo_gui(limpio, &max_v))
             return 0;
         *min_monedas = 0;
@@ -352,34 +311,27 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
 }
 
 /* a_minusculas: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion a_minusculas: contiene la logica principal de esta operacion. */
 static void a_minusculas(char *texto)
 {
     size_t i;
 
-    /* if: comprueba texto == NULL antes de ejecutar esta rama. */
     if (texto == NULL)
         return;
 
-    /* for: itera segun i = 0; texto[i] != '\0'; i++ para recorrer el bloque. */
     for (i = 0; texto[i] != '\0'; i++)
         texto[i] = (char)tolower((unsigned char)texto[i]);
 }
 
 /* es_numero: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion es_numero: contiene la logica principal de esta operacion. */
 static int es_numero(const char *s)
 {
     size_t i;
 
-    /* if: comprueba s == NULL || *s == '\0' antes de ejecutar esta rama. */
     if (s == NULL || *s == '\0')
         return 0;
 
-    /* for: itera segun i = 0; s[i] != '\0'; i++ para recorrer el bloque. */
     for (i = 0; s[i] != '\0'; i++)
     {
-        /* if: comprueba !isdigit((unsigned char)s[i]) antes de ejecutar esta rama. */
         if (!isdigit((unsigned char)s[i]))
             return 0;
     }
@@ -388,31 +340,25 @@ static int es_numero(const char *s)
 }
 
 /* cargar_nombres_moneda: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion cargar_nombres_moneda: contiene la logica principal de esta operacion. */
 static int cargar_nombres_moneda(char monedas[MAX_MONEDAS][MAX_NOMBRE], int *cantidad)
 {
     FILE *fp = fopen("monedas.txt", "r");
     char token[256];
 
-    /* if: comprueba fp == NULL || cantidad == NULL antes de ejecutar esta rama. */
     if (fp == NULL || cantidad == NULL)
         return 0;
 
     *cantidad = 0;
 
-    /* while: repite el bloque mientras se cumpla fscanf(fp, "%255s", token) == 1. */
     while (fscanf(fp, "%255s", token) == 1)
     {
         int existe = 0;
-        /* if: comprueba es_numero(token) antes de ejecutar esta rama. */
         if (es_numero(token))
             continue;
 
-        /* for: itera segun int i = 0; i < *cantidad; i++ para recorrer el bloque. */
         for (int i = 0; i < *cantidad; i++)
         {
 
-            /* if: comprueba strcmp(monedas[i], token) == 0 antes de ejecutar esta rama. */
             if (strcmp(monedas[i], token) == 0)
             {
                 existe = 1;
@@ -420,11 +366,9 @@ static int cargar_nombres_moneda(char monedas[MAX_MONEDAS][MAX_NOMBRE], int *can
             }
         }
 
-        /* if: comprueba !existe && *cantidad < MAX_MONEDAS antes de ejecutar esta rama. */
         if (!existe && *cantidad < MAX_MONEDAS)
         {
             size_t n = strlen(token);
-            /* if: comprueba n >= MAX_NOMBRE antes de ejecutar esta rama. */
             if (n >= MAX_NOMBRE)
                 n = MAX_NOMBRE - 1;
             memcpy(monedas[*cantidad], token, n);
@@ -438,20 +382,17 @@ static int cargar_nombres_moneda(char monedas[MAX_MONEDAS][MAX_NOMBRE], int *can
 }
 
 /* imprimir_panel: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion imprimir_panel: contiene la logica principal de esta operacion. */
 static void imprimir_panel(const char *moneda, const BigIntArray *denom, const BigIntArray *stock)
 {
     printf("\n==============================================\n");
     printf("Panel Administrador (portable) - moneda: %s\n", moneda);
     printf("==============================================\n");
-    /* for: itera segun size_t i = 0; i < denom->len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < denom->len; i++)
         printf("[%zu] Denom %s c -> stock %s\n", i + 1, denom->items[i].digits,
                stock->items[i].digits);
     printf("==============================================\n");
 }
 
-/* funcion mostrar_resumen_moneda: contiene la logica principal de esta operacion. */
 static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
                                    const BigIntArray *stock, int usarStock)
 {
@@ -459,7 +400,6 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
     const BigInt *maxDenom;
     size_t i;
 
-    /* if: comprueba denom == NULL || denom->items == NULL || denom->len == 0 antes de ejecutar esta rama. */
     if (denom == NULL || denom->items == NULL || denom->len == 0)
     {
         printf("No hay denominaciones cargadas para mostrar resumen.\n");
@@ -468,13 +408,10 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
 
     minDenom = &denom->items[0];
     maxDenom = &denom->items[0];
-    /* for: itera segun i = 1; i < denom->len; i++ para recorrer el bloque. */
     for (i = 1; i < denom->len; i++)
     {
-        /* if: comprueba bigint_compare(&denom->items[i], minDenom) < 0 antes de ejecutar esta rama. */
         if (bigint_compare(&denom->items[i], minDenom) < 0)
             minDenom = &denom->items[i];
-        /* if: comprueba bigint_compare(&denom->items[i], maxDenom) > 0 antes de ejecutar esta rama. */
         if (bigint_compare(&denom->items[i], maxDenom) > 0)
             maxDenom = &denom->items[i];
     }
@@ -485,7 +422,6 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
     printf("Denominacion minima: %s c\n", minDenom->digits);
     printf("Denominacion maxima: %s c\n", maxDenom->digits);
 
-    /* if: comprueba !usarStock antes de ejecutar esta rama. */
     if (!usarStock)
     {
         printf("Modo stock ilimitado: no se calcula inventario fisico.\n");
@@ -493,7 +429,6 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
         return;
     }
 
-    /* if: comprueba stock == NULL || stock->items == NULL || stock->len != denom->len antes de ejecutar esta rama. */
     if (stock == NULL || stock->items == NULL || stock->len != denom->len)
     {
         printf("No hay stock valido para calcular resumen de inventario.\n");
@@ -506,18 +441,15 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
         BigInt totalValor = {0};
         int ok = 1;
 
-        /* if: comprueba !bigint_init(&totalPiezas, "0") || !bigint_init(&totalValor, "0") antes de ejecutar esta rama. */
         if (!bigint_init(&totalPiezas, "0") || !bigint_init(&totalValor, "0"))
             ok = 0;
 
-        /* for: itera segun i = 0; ok && i < denom->len; i++ para recorrer el bloque. */
         for (i = 0; ok && i < denom->len; i++)
         {
             BigInt nuevoTotalPiezas = {0};
             BigInt parcialValor = {0};
             BigInt nuevoTotalValor = {0};
 
-            /* if: comprueba !bigint_add(&totalPiezas, &stock->items[i], &nuevoTotalPiezas) || antes de ejecutar esta rama. */
             if (!bigint_add(&totalPiezas, &stock->items[i], &nuevoTotalPiezas) ||
                 !bigint_multiply(&denom->items[i], &stock->items[i], &parcialValor) ||
                 !bigint_add(&totalValor, &parcialValor, &nuevoTotalValor))
@@ -536,7 +468,6 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
             bigint_free(&parcialValor);
         }
 
-        /* if: comprueba ok antes de ejecutar esta rama. */
         if (ok)
         {
             printf("Total de piezas en stock: %s\n", totalPiezas.digits);
@@ -558,24 +489,20 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
 }
 
 /* pedir_indice: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion pedir_indice: contiene la logica principal de esta operacion. */
 static int pedir_indice(size_t max, size_t *indice)
 {
     char buffer[64];
     char *fin;
     long v;
 
-    /* if: comprueba indice == NULL || max == 0 antes de ejecutar esta rama. */
     if (indice == NULL || max == 0)
         return 0;
 
     printf("Indice (1-%zu): ", max);
-    /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     if (!leer_linea(buffer, sizeof(buffer)))
         return -1;
 
     v = strtol(buffer, &fin, 10);
-    /* if: comprueba *fin != '\0' || v < 1 || (size_t)v > max antes de ejecutar esta rama. */
     if (*fin != '\0' || v < 1 || (size_t)v > max)
         return 0;
 
@@ -584,18 +511,15 @@ static int pedir_indice(size_t max, size_t *indice)
 }
 
 /* pedir_cantidad: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion pedir_cantidad: contiene la logica principal de esta operacion. */
 static int pedir_cantidad(BigInt *delta)
 {
     char *buffer = NULL;
     BigInt tmp = {0};
 
-    /* if: comprueba delta == NULL antes de ejecutar esta rama. */
     if (delta == NULL)
         return 0;
 
     printf("Cantidad (entero no negativo): ");
-    /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     buffer = leer_linea_dinamica();
     if (buffer == NULL)
         return -1;
@@ -613,18 +537,15 @@ static int pedir_cantidad(BigInt *delta)
 }
 
 /* pedir_monto: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion pedir_monto: contiene la logica principal de esta operacion. */
 static int pedir_monto(BigInt *monto)
 {
     char *buffer = NULL;
     BigInt tmp = {0};
 
-    /* if: comprueba monto == NULL antes de ejecutar esta rama. */
     if (monto == NULL)
         return 0;
 
     printf("Monto (entero no negativo en centimos): ");
-    /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
     buffer = leer_linea_dinamica();
     if (buffer == NULL)
         return -1;
@@ -642,24 +563,19 @@ static int pedir_monto(BigInt *monto)
 }
 
 /* pedir_cantidades_por_denominacion: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion pedir_cantidades_por_denominacion: contiene la logica principal de esta operacion. */
 static int pedir_cantidades_por_denominacion(const BigIntArray *denom, const char *titulo,
                                              BigIntArray *cantidades)
 {
-    /* if: comprueba denom == NULL || cantidades == NULL antes de ejecutar esta rama. */
     if (denom == NULL || cantidades == NULL)
         return 0;
 
-    /* if: comprueba !bigint_array_create(cantidades, denom->len) antes de ejecutar esta rama. */
     if (!bigint_array_create(cantidades, denom->len))
         return 0;
 
     printf("%s\n", titulo);
-    /* for: itera segun size_t i = 0; i < denom->len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < denom->len; i++)
     {
 
-        /* while: repite el bloque mientras se cumpla 1. */
         while (1)
         {
             char *buffer = NULL;
@@ -667,7 +583,6 @@ static int pedir_cantidades_por_denominacion(const BigIntArray *denom, const cha
 
             printf("Cantidad para %s c: ", denom->items[i].digits);
 
-            /* if: comprueba !leer_linea(buffer, sizeof(buffer)) antes de ejecutar esta rama. */
             buffer = leer_linea_dinamica();
             if (buffer == NULL)
             {
@@ -682,7 +597,6 @@ static int pedir_cantidades_por_denominacion(const BigIntArray *denom, const cha
                 continue;
             }
 
-            /* if: comprueba !bigint_array_set(cantidades, i, &tmp) antes de ejecutar esta rama. */
             if (!bigint_array_set(cantidades, i, &tmp))
             {
                 bigint_free(&tmp);
@@ -701,34 +615,27 @@ static int pedir_cantidades_por_denominacion(const BigIntArray *denom, const cha
 }
 
 /* calcular_total_valor: Ejecuta logica del algoritmo o calculos matematicos y de stock. */
-/* funcion calcular_total_valor: contiene la logica principal de esta operacion. */
 static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *cantidades,
                                 BigInt *total)
 {
     BigInt acumulado = {0};
 
-    /* if: comprueba denom == NULL || cantidades == NULL || total == NULL antes de ejecutar esta rama. */
     if (denom == NULL || cantidades == NULL || total == NULL)
         return 0;
-    /* if: comprueba denom->len != cantidades->len antes de ejecutar esta rama. */
     if (denom->len != cantidades->len)
         return 0;
 
-    /* if: comprueba !bigint_init(&acumulado, "0") antes de ejecutar esta rama. */
     if (!bigint_init(&acumulado, "0"))
         return 0;
 
-    /* for: itera segun size_t i = 0; i < denom->len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < denom->len; i++)
     {
         BigInt parcial = {0};
         BigInt nuevo = {0};
 
-        /* if: comprueba bigint_is_zero(&cantidades->items[i]) antes de ejecutar esta rama. */
         if (bigint_is_zero(&cantidades->items[i]))
             continue;
 
-        /* if: comprueba !bigint_multiply(&denom->items[i], &cantidades->items[i], &parcial) || antes de ejecutar esta rama. */
         if (!bigint_multiply(&denom->items[i], &cantidades->items[i], &parcial) ||
             !bigint_add(&acumulado, &parcial, &nuevo))
         {
@@ -747,7 +654,6 @@ static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *can
     return 1;
 }
 
-/* funcion aplicar_cambio_especifico: contiene la logica principal de esta operacion. */
 static int aplicar_cambio_especifico(const char *moneda, const BigIntArray *denom,
                                      BigIntArray *stock, const BigIntArray *entregadas,
                                      const BigIntArray *devolucion)
@@ -755,15 +661,12 @@ static int aplicar_cambio_especifico(const char *moneda, const BigIntArray *deno
     BigInt totalEntregado = {0};
     BigInt totalDevolucion = {0};
 
-    /* if: comprueba moneda == NULL || denom == NULL || stock == NULL || entregadas == NUL... antes de ejecutar esta rama. */
     if (moneda == NULL || denom == NULL || stock == NULL || entregadas == NULL ||
         devolucion == NULL)
         return 0;
-    /* if: comprueba denom->len != stock->len || denom->len != entregadas->len || denom->l... antes de ejecutar esta rama. */
     if (denom->len != stock->len || denom->len != entregadas->len || denom->len != devolucion->len)
         return 0;
 
-    /* if: comprueba !calcular_total_valor(denom, entregadas, &totalEntregado) || antes de ejecutar esta rama. */
     if (!calcular_total_valor(denom, entregadas, &totalEntregado) ||
         !calcular_total_valor(denom, devolucion, &totalDevolucion))
     {
@@ -772,7 +675,6 @@ static int aplicar_cambio_especifico(const char *moneda, const BigIntArray *deno
         return 0;
     }
 
-    /* if: comprueba bigint_compare(&totalEntregado, &totalDevolucion) != 0 antes de ejecutar esta rama. */
     if (bigint_compare(&totalEntregado, &totalDevolucion) != 0)
     {
         printf("Total entregado (%s c) y total solicitado (%s c) deben ser iguales.\n",
@@ -798,7 +700,6 @@ static int aplicar_cambio_especifico(const char *moneda, const BigIntArray *deno
     return 1;
 }
 
-/* funcion validar_cambio_especifico_ilimitado: contiene la logica principal de esta operacion. */
 static int validar_cambio_especifico_ilimitado(const BigIntArray *denom,
                                                const BigIntArray *entregadas,
                                                const BigIntArray *devolucion)
@@ -807,14 +708,11 @@ static int validar_cambio_especifico_ilimitado(const BigIntArray *denom,
     BigInt totalDevolucion = {0};
     int ok;
 
-    /* if: comprueba denom == NULL || entregadas == NULL || devolucion == NULL antes de ejecutar esta rama. */
     if (denom == NULL || entregadas == NULL || devolucion == NULL)
         return 0;
-    /* if: comprueba denom->len != entregadas->len || denom->len != devolucion->len antes de ejecutar esta rama. */
     if (denom->len != entregadas->len || denom->len != devolucion->len)
         return 0;
 
-    /* if: comprueba !calcular_total_valor(denom, entregadas, &totalEntregado) || antes de ejecutar esta rama. */
     if (!calcular_total_valor(denom, entregadas, &totalEntregado) ||
         !calcular_total_valor(denom, devolucion, &totalDevolucion))
     {
@@ -824,7 +722,6 @@ static int validar_cambio_especifico_ilimitado(const BigIntArray *denom,
     }
 
     ok = bigint_compare(&totalEntregado, &totalDevolucion) == 0;
-    /* if: comprueba !ok antes de ejecutar esta rama. */
     if (!ok)
         printf("Total entregado (%s c) y total solicitado (%s c) deben ser iguales.\n",
                totalEntregado.digits, totalDevolucion.digits);
@@ -835,17 +732,14 @@ static int validar_cambio_especifico_ilimitado(const BigIntArray *denom,
 }
 
 /* imprimir_resultado_cambio: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion imprimir_resultado_cambio: contiene la logica principal de esta operacion. */
 static void imprimir_resultado_cambio(const BigInt *monto, const BigIntArray *denom,
                                       const BigIntArray *solucion)
 {
     int hayItems = 0;
 
     printf("\nResultado devolucion para %s c:\n", monto->digits);
-    /* for: itera segun size_t i = 0; i < denom->len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < denom->len; i++)
     {
-        /* if: comprueba bigint_is_zero(&solucion->items[i]) antes de ejecutar esta rama. */
         if (bigint_is_zero(&solucion->items[i]))
             continue;
 
@@ -853,13 +747,11 @@ static void imprimir_resultado_cambio(const BigInt *monto, const BigIntArray *de
         hayItems = 1;
     }
 
-    /* if: comprueba !hayItems antes de ejecutar esta rama. */
     if (!hayItems)
         printf("  No se requieren monedas para devolver 0.\n");
 }
 
 /* calcular_y_aplicar_cambio: Ejecuta logica del algoritmo o calculos matematicos y de stock. */
-/* funcion calcular_y_aplicar_cambio: contiene la logica principal de esta operacion. */
 static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const BigIntArray *denom,
                                      BigIntArray *stock, int es_caja, int con_limite)
 {
@@ -868,13 +760,11 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
 
     size_t min_monedas = 0;
     size_t max_monedas = 0;
-    /* if: comprueba es_caja antes de ejecutar esta rama. */
     if (es_caja)
     {
         char buf1[256], buf2[256];
         BigInt precio = {0}, pago = {0};
         printf("Precio a cobrar: ");
-        /* if: comprueba !leer_linea(buf1, sizeof(buf1)) || !bigint_init(&precio, buf1) antes de ejecutar esta rama. */
         if (!leer_linea(buf1, sizeof(buf1)) || !bigint_init(&precio, buf1))
         {
             printf("Precio invalido.\n");
@@ -883,7 +773,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
             return 0;
         }
         printf("Cantidad pagada: ");
-        /* if: comprueba !leer_linea(buf2, sizeof(buf2)) || !bigint_init(&pago, buf2) antes de ejecutar esta rama. */
         if (!leer_linea(buf2, sizeof(buf2)) || !bigint_init(&pago, buf2))
         {
             printf("Pago invalido.\n");
@@ -892,7 +781,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
             bigint_free(&monto);
             return 0;
         }
-        /* if: comprueba bigint_compare(&pago, &precio) < 0 antes de ejecutar esta rama. */
         if (bigint_compare(&pago, &precio) < 0)
         {
             printf("El pago es menor que el precio.\n");
@@ -909,25 +797,21 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
     else
     {
         int okMonto = pedir_monto(&monto);
-        /* if: comprueba okMonto <= 0 antes de ejecutar esta rama. */
         if (okMonto <= 0)
         {
             printf("Monto invalido.\n");
             bigint_free(&monto);
             return 0;
         }
-        /* if: comprueba con_limite antes de ejecutar esta rama. */
         if (con_limite)
         {
             char bufL[256];
             printf("Restriccion de monedas (N, =N, N-M): ");
-            /* if: comprueba !leer_linea(bufL, sizeof(bufL)) antes de ejecutar esta rama. */
             if (!leer_linea(bufL, sizeof(bufL)))
             {
                 bigint_free(&monto);
                 return 0;
             }
-            /* if: comprueba !parse_restriccion_gui(bufL, &min_monedas, &max_monedas) antes de ejecutar esta rama. */
             if (!parse_restriccion_gui(bufL, &min_monedas, &max_monedas))
             {
                 printf("Restriccion invalida.\n");
@@ -938,10 +822,8 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
     }
 
     int ok = 0;
-    /* if: comprueba modo == MODO_LIMITADO antes de ejecutar esta rama. */
     if (modo == MODO_LIMITADO)
     {
-        /* if: comprueba con_limite antes de ejecutar esta rama. */
         if (con_limite)
             ok = calcular_cambio_optimo_stock_con_rango(&monto, denom, stock, min_monedas,
                                                         max_monedas, &solucion);
@@ -950,7 +832,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
     }
     else
     {
-        /* if: comprueba con_limite antes de ejecutar esta rama. */
         if (con_limite)
             ok = calcular_cambio_optimo_con_rango(&monto, denom, min_monedas, max_monedas,
                                                   &solucion);
@@ -958,7 +839,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
             ok = calcular_cambio_optimo(&monto, denom, &solucion);
     }
 
-    /* if: comprueba !ok antes de ejecutar esta rama. */
     if (!ok)
     {
         BigInt monto_cubierto = {0};
@@ -969,7 +849,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
         int aceptar = 0;
         int ok_cercano;
 
-        /* if: comprueba con_limite antes de ejecutar esta rama. */
         if (con_limite)
             ok_cercano =
                 (modo == MODO_LIMITADO)
@@ -986,18 +865,15 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
                     : calcular_cambio_cercano_con_rango(&monto, denom, 0, (size_t)-1,
                                                         &monto_cubierto, &sugerencia);
 
-        /* if: comprueba ok_cercano && bigint_subtract(&monto, &monto_cubierto, &faltante) antes de ejecutar esta rama. */
         if (ok_cercano && bigint_subtract(&monto, &monto_cubierto, &faltante))
         {
             printf("No existe devolucion exacta con los parametros actuales.\n");
             printf("Sugerencia cercana: devolver %s c (faltan %s c).\n", monto_cubierto.digits,
                    faltante.digits);
 
-            /* while: repite el bloque mientras se cumpla 1. */
             while (1)
             {
                 printf("Aceptar sugerencia? (si/no): ");
-                /* if: comprueba !leer_linea(respuesta, sizeof(respuesta)) antes de ejecutar esta rama. */
                 if (!leer_linea(respuesta, sizeof(respuesta)))
                 {
                     bigint_free(&faltante);
@@ -1012,7 +888,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
                 cmd[sizeof(cmd) - 1] = '\0';
                 a_minusculas(cmd);
 
-                /* if: comprueba strcmp(cmd, "si") == 0 || strcmp(cmd, "s") == 0 || strcmp(cmd, "yes")... antes de ejecutar esta rama. */
                 if (strcmp(cmd, "si") == 0 || strcmp(cmd, "s") == 0 || strcmp(cmd, "yes") == 0 ||
                     strcmp(cmd, "y") == 0)
                 {
@@ -1020,14 +895,12 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
                     break;
                 }
 
-                /* if: comprueba strcmp(cmd, "no") == 0 || strcmp(cmd, "n") == 0 antes de ejecutar esta rama. */
                 if (strcmp(cmd, "no") == 0 || strcmp(cmd, "n") == 0)
                     break;
 
                 printf("Respuesta invalida. Escribe si o no.\n");
             }
 
-            /* if: comprueba !aceptar antes de ejecutar esta rama. */
             if (!aceptar)
             {
                 printf("Operacion cancelada: no se aplico cambio.\n");
@@ -1039,7 +912,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
                 return 0;
             }
 
-            /* if: comprueba modo == MODO_LIMITADO antes de ejecutar esta rama. */
             if (modo == MODO_LIMITADO)
             {
                 if (!consumir_stock_moneda_transaccional(moneda, &sugerencia, stock))
@@ -1089,7 +961,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
 
     imprimir_resultado_cambio(&monto, denom, &solucion);
 
-    /* if: comprueba modo == MODO_ILIMITADO antes de ejecutar esta rama. */
     if (modo == MODO_ILIMITADO)
     {
         bigint_free(&monto);
@@ -1113,27 +984,22 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
     return 1;
 }
 
-/* funcion normalizar_clave_moneda: contiene la logica principal de esta operacion. */
 static void normalizar_clave_moneda(const char *origen, char *destino, size_t tam_destino)
 {
     size_t i = 0;
     size_t j = 0;
 
-    /* if: comprueba destino == NULL || tam_destino == 0 antes de ejecutar esta rama. */
     if (destino == NULL || tam_destino == 0)
         return;
 
     destino[0] = '\0';
-    /* if: comprueba origen == NULL antes de ejecutar esta rama. */
     if (origen == NULL)
         return;
 
-    /* while: repite el bloque mientras se cumpla origen[i] != '\0' && j + 1 < tam_destino. */
     while (origen[i] != '\0' && j + 1 < tam_destino)
     {
         unsigned char c = (unsigned char)origen[i];
 
-        /* if: comprueba c == ' ' antes de ejecutar esta rama. */
         if (c == ' ')
             destino[j++] = '_';
         else
@@ -1144,7 +1010,6 @@ static void normalizar_clave_moneda(const char *origen, char *destino, size_t ta
     destino[j] = '\0';
 }
 
-/* funcion resolver_moneda_por_entrada: contiene la logica principal de esta operacion. */
 static int resolver_moneda_por_entrada(char monedas[MAX_MONEDAS][MAX_NOMBRE], int nMonedas,
                                        const char *entrada, char salida[MAX_NOMBRE])
 {
@@ -1152,12 +1017,10 @@ static int resolver_moneda_por_entrada(char monedas[MAX_MONEDAS][MAX_NOMBRE], in
     char *fin;
     long indice;
 
-    /* if: comprueba monedas == NULL || entrada == NULL || salida == NULL || nMonedas <= 0 antes de ejecutar esta rama. */
     if (monedas == NULL || entrada == NULL || salida == NULL || nMonedas <= 0)
         return 0;
 
     indice = strtol(entrada, &fin, 10);
-    /* if: comprueba *fin == '\0' && indice >= 1 && indice <= nMonedas antes de ejecutar esta rama. */
     if (*fin == '\0' && indice >= 1 && indice <= nMonedas)
     {
         strncpy(salida, monedas[indice - 1], MAX_NOMBRE - 1);
@@ -1169,10 +1032,8 @@ static int resolver_moneda_por_entrada(char monedas[MAX_MONEDAS][MAX_NOMBRE], in
         const char *mapped = progvoraz_map_currency_key(entrada);
         snprintf(clave, sizeof(clave), "%s", mapped != NULL ? mapped : "");
     }
-    /* for: itera segun int i = 0; i < nMonedas; i++ para recorrer el bloque. */
     for (int i = 0; i < nMonedas; i++)
     {
-        /* if: comprueba strcmp(monedas[i], clave) == 0 antes de ejecutar esta rama. */
         if (strcmp(monedas[i], clave) == 0)
         {
             strncpy(salida, monedas[i], MAX_NOMBRE - 1);
@@ -1184,7 +1045,6 @@ static int resolver_moneda_por_entrada(char monedas[MAX_MONEDAS][MAX_NOMBRE], in
     return 0;
 }
 
-/* funcion ejecutar_conversion_gui_portable: contiene la logica principal de esta operacion. */
 static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBRE], int nMonedas)
 {
     char entrada[128];
@@ -1201,27 +1061,22 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
     int ok;
 
     printf("\n--- %s ---\n", TR("Conversion entre monedas", "Currency conversion"));
-    /* for: itera segun int i = 0; i < nMonedas; i++ para recorrer el bloque. */
     for (int i = 0; i < nMonedas; i++)
         printf("  [%d] %s\n", i + 1, monedas[i]);
 
     printf("%s", TR("Moneda origen (indice o nombre, o salir): ",
                     "Source currency (index or name, or exit): "));
-    /* if: comprueba !leer_linea(entrada, sizeof(entrada)) antes de ejecutar esta rama. */
     if (!leer_linea(entrada, sizeof(entrada)))
         goto cleanup;
     a_minusculas(entrada);
-    /* if: comprueba strcmp(entrada, "salir") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_exit(entrada))
         goto cleanup;
-    /* if: comprueba !resolver_moneda_por_entrada(monedas, nMonedas, entrada, origen) antes de ejecutar esta rama. */
     if (!resolver_moneda_por_entrada(monedas, nMonedas, entrada, origen))
     {
         printf("%s\n", TR("Moneda origen invalida.", "Invalid source currency."));
         goto cleanup;
     }
 
-    /* if: comprueba pedir_monto(&montoOrigen) <= 0 antes de ejecutar esta rama. */
     if (pedir_monto(&montoOrigen) <= 0)
     {
         printf("%s\n", TR("Monto invalido.", "Invalid amount."));
@@ -1230,14 +1085,11 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
 
     printf("%s", TR("Moneda destino (indice o nombre, o salir): ",
                     "Target currency (index or name, or exit): "));
-    /* if: comprueba !leer_linea(entrada, sizeof(entrada)) antes de ejecutar esta rama. */
     if (!leer_linea(entrada, sizeof(entrada)))
         goto cleanup;
     a_minusculas(entrada);
-    /* if: comprueba strcmp(entrada, "salir") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_exit(entrada))
         goto cleanup;
-    /* if: comprueba !resolver_moneda_por_entrada(monedas, nMonedas, entrada, destino) antes de ejecutar esta rama. */
     if (!resolver_moneda_por_entrada(monedas, nMonedas, entrada, destino))
     {
         printf("%s\n", TR("Moneda destino invalida.", "Invalid target currency."));
@@ -1246,11 +1098,9 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
 
     printf("%s",
            TR("Usar stock de la moneda destino? (s/n): ", "Use target currency stock? (y/n): "));
-    /* if: comprueba !leer_linea(usarStockTxt, sizeof(usarStockTxt)) antes de ejecutar esta rama. */
     if (!leer_linea(usarStockTxt, sizeof(usarStockTxt)))
         goto cleanup;
     a_minusculas(usarStockTxt);
-    /* if: comprueba usarStockTxt[0] == 's' || usarStockTxt[0] == 'y' antes de ejecutar esta rama. */
     if (usarStockTxt[0] == 's' || usarStockTxt[0] == 'y')
         usarStock = 1;
 
@@ -1271,7 +1121,6 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
         goto cleanup;
     }
 
-    /* if: comprueba !validar_consistencia_moneda(destino) || !cargar_denominaciones_moned... antes de ejecutar esta rama. */
     if (!validar_consistencia_moneda(destino) || !cargar_denominaciones_moneda(destino, &denom))
     {
         printf("%s\n", TR("No se pudieron cargar denominaciones de la moneda destino.",
@@ -1279,7 +1128,6 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
         goto cleanup;
     }
 
-    /* if: comprueba usarStock && !cargar_stock_moneda(destino, &stock) antes de ejecutar esta rama. */
     if (usarStock && !cargar_stock_moneda(destino, &stock))
     {
         printf("%s\n", TR("No se pudo cargar el stock de la moneda destino.",
@@ -1290,7 +1138,6 @@ static void ejecutar_conversion_gui_portable(char monedas[MAX_MONEDAS][MAX_NOMBR
     ok = usarStock ? calcular_cambio_optimo_stock(&montoDestino, &denom, &stock, &solucion)
                    : calcular_cambio_optimo(&montoDestino, &denom, &solucion);
 
-    /* if: comprueba !ok antes de ejecutar esta rama. */
     if (!ok)
     {
         printf(TR("No se pudo descomponer %s c en la moneda destino.\n",
@@ -1315,7 +1162,6 @@ cleanup:
 }
 
 /* pedir_modo: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion pedir_modo: contiene la logica principal de esta operacion. */
 static int pedir_modo(ModoGUI *modo)
 {
     char entrada[32];
@@ -1324,41 +1170,31 @@ static int pedir_modo(ModoGUI *modo)
         "%s",
         TR("Modo (limitado/ilimitado/convertir/historial/snapshot/restaurar/reporte/json/gui o salir): ",
            "Mode (limited/unlimited/convert/history/snapshot/restore/report/json/gui or exit): "));
-    /* if: comprueba !leer_linea(entrada, sizeof(entrada)) antes de ejecutar esta rama. */
     if (!leer_linea(entrada, sizeof(entrada)))
         return 0;
 
     a_minusculas(entrada);
-    /* if: comprueba strcmp(entrada, "salir") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_exit(entrada))
         return 0;
-    /* if: comprueba strcmp(entrada, "historial") == 0 || strcmp(entrada, "h") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_history(entrada) || strcmp(entrada, "h") == 0)
         return 2;
-    /* if: comprueba strcmp(entrada, "snapshot") == 0 || strcmp(entrada, "s") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_snapshot(entrada) || strcmp(entrada, "s") == 0)
         return 3;
-    /* if: comprueba strcmp(entrada, "restaurar") == 0 || strcmp(entrada, "u") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_restore(entrada) || strcmp(entrada, "u") == 0)
         return 4;
-    /* if: comprueba strcmp(entrada, "reporte") == 0 || strcmp(entrada, "g") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_report(entrada) || strcmp(entrada, "g") == 0)
         return 5;
-    /* if: comprueba strcmp(entrada, "json") == 0 || strcmp(entrada, "j") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_json(entrada) || strcmp(entrada, "j") == 0)
         return 7;
-    /* if: comprueba strcmp(entrada, "convertir") == 0 || strcmp(entrada, "x") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_convert(entrada) || strcmp(entrada, "x") == 0)
         return 6;
 
-    /* if: comprueba strcmp(entrada, "limitado") == 0 || strcmp(entrada, "b") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_limited(entrada) || strcmp(entrada, "b") == 0)
     {
         *modo = MODO_LIMITADO;
         return 1;
     }
 
-    /* if: comprueba strcmp(entrada, "ilimitado") == 0 || strcmp(entrada, "a") == 0 antes de ejecutar esta rama. */
     if (progvoraz_cmd_is_unlimited(entrada) || strcmp(entrada, "a") == 0)
     {
         *modo = MODO_ILIMITADO;
@@ -1370,7 +1206,6 @@ static int pedir_modo(ModoGUI *modo)
 }
 
 /* main: Punto de entrada principal. Configura el entorno y lanza la ejecucion. */
-/* funcion main: contiene la logica principal de esta operacion. */
 int main(void)
 {
 #if defined(__APPLE__)
@@ -1399,7 +1234,6 @@ int main(void)
         TR("Nota: en este SO se usa panel administrador y calculo de devolucion en terminal (sin WinAPI).",
            "Note: on this OS a terminal-based admin panel and change calculator are used (no WinAPI)."));
 
-    /* if: comprueba !cargar_nombres_moneda(monedas, &nMonedas) antes de ejecutar esta rama. */
     if (!cargar_nombres_moneda(monedas, &nMonedas))
     {
         printf("%s\n", TR("No se pudieron cargar monedas desde monedas.txt",
@@ -1407,7 +1241,6 @@ int main(void)
         return 1;
     }
 
-    /* while: repite el bloque mientras se cumpla 1. */
     while (1)
     {
         char entrada[128];
@@ -1419,52 +1252,44 @@ int main(void)
         int estadoModo;
 
         estadoModo = pedir_modo(&modoActual);
-        /* if: comprueba estadoModo == 0 antes de ejecutar esta rama. */
         if (estadoModo == 0)
             break;
-        /* if: comprueba estadoModo == 2 antes de ejecutar esta rama. */
         if (estadoModo == 2)
         {
             mostrar_historial_transacciones();
             pausar_pantalla();
             continue;
         }
-        /* if: comprueba estadoModo == 3 antes de ejecutar esta rama. */
         if (estadoModo == 3)
         {
             ejecutar_operacion_global("snapshot");
             pausar_pantalla();
             continue;
         }
-        /* if: comprueba estadoModo == 4 antes de ejecutar esta rama. */
         if (estadoModo == 4)
         {
             ejecutar_operacion_global("restaurar");
             pausar_pantalla();
             continue;
         }
-        /* if: comprueba estadoModo == 5 antes de ejecutar esta rama. */
         if (estadoModo == 5)
         {
             ejecutar_operacion_global("reporte");
             pausar_pantalla();
             continue;
         }
-        /* if: comprueba estadoModo == 7 antes de ejecutar esta rama. */
         if (estadoModo == 7)
         {
             ejecutar_operacion_global("json");
             pausar_pantalla();
             continue;
         }
-        /* if: comprueba estadoModo == 6 antes de ejecutar esta rama. */
         if (estadoModo == 6)
         {
             ejecutar_conversion_gui_portable(monedas, nMonedas);
             pausar_pantalla();
             continue;
         }
-        /* if: comprueba estadoModo < 0 antes de ejecutar esta rama. */
         if (estadoModo < 0)
             continue;
 
@@ -1472,39 +1297,32 @@ int main(void)
                TR("mode", "mode"),
                modoActual == MODO_LIMITADO ? TR("stock limitado", "limited stock")
                                            : TR("stock ilimitado", "unlimited stock"));
-        /* for: itera segun int i = 0; i < nMonedas; i++ para recorrer el bloque. */
         for (int i = 0; i < nMonedas; i++)
             printf("  [%d] %s\n", i + 1, monedas[i]);
 
         printf("%s", TR("Selecciona moneda por indice o nombre (o gui/salir): ",
                         "Select a currency by index or name (or gui/exit): "));
-        /* if: comprueba !leer_linea(entrada, sizeof(entrada)) antes de ejecutar esta rama. */
         if (!leer_linea(entrada, sizeof(entrada)))
             break;
 
         strncpy(cmd, entrada, sizeof(cmd) - 1);
         cmd[sizeof(cmd) - 1] = '\0';
         a_minusculas(cmd);
-        /* if: comprueba strcmp(cmd, "salir") == 0 antes de ejecutar esta rama. */
         if (progvoraz_cmd_is_exit(cmd))
             break;
 
         {
             char *fin;
             long v = strtol(entrada, &fin, 10);
-            /* if: comprueba *fin == '\0' && v >= 1 && v <= nMonedas antes de ejecutar esta rama. */
             if (*fin == '\0' && v >= 1 && v <= nMonedas)
                 idxMoneda = (int)(v - 1);
         }
 
-        /* if: comprueba idxMoneda < 0 antes de ejecutar esta rama. */
         if (idxMoneda < 0)
         {
             const char *monedaMapeada = progvoraz_map_currency_key(entrada);
-            /* for: itera segun int i = 0; i < nMonedas; i++ para recorrer el bloque. */
             for (int i = 0; i < nMonedas; i++)
             {
-                /* if: comprueba strcmp(monedas[i], entrada) == 0 antes de ejecutar esta rama. */
                 if (strcmp(monedas[i], entrada) == 0 || strcmp(monedas[i], monedaMapeada) == 0)
                 {
                     idxMoneda = i;
@@ -1513,14 +1331,12 @@ int main(void)
             }
         }
 
-        /* if: comprueba idxMoneda < 0 antes de ejecutar esta rama. */
         if (idxMoneda < 0)
         {
             printf("%s\n", TR("Moneda invalida.", "Invalid currency."));
             continue;
         }
 
-        /* if: comprueba !validar_consistencia_moneda(monedas[idxMoneda]) || antes de ejecutar esta rama. */
         if (!validar_consistencia_moneda(monedas[idxMoneda]) ||
             !cargar_denominaciones_moneda(monedas[idxMoneda], &denom) ||
             !cargar_stock_moneda(monedas[idxMoneda], &stock))
@@ -1534,7 +1350,6 @@ int main(void)
             continue;
         }
 
-        /* while: repite el bloque mientras se cumpla 1. */
         while (1)
         {
             char accion[32];
@@ -1545,7 +1360,6 @@ int main(void)
             int requiereAdmin = (modoActual == MODO_LIMITADO);
 
             imprimir_panel(monedas[idxMoneda], &denom, &stock);
-            /* if: comprueba requiereAdmin antes de ejecutar esta rama. */
             if (requiereAdmin)
                 printf(
                     "%s",
@@ -1557,7 +1371,6 @@ int main(void)
                     TR("Accion (calcular/caja/limite/especifico/historial/resumen/snapshot/restaurar/reporte/json/modo/volver/gui/salir): ",
                        "Action (calculate/register/limit/specific/history/summary/snapshot/restore/report/json/mode/back/gui/exit): "));
 
-            /* if: comprueba !leer_linea(accion, sizeof(accion)) antes de ejecutar esta rama. */
             if (!leer_linea(accion, sizeof(accion)))
             {
                 bigint_free(&delta);
@@ -1568,7 +1381,6 @@ int main(void)
 
             a_minusculas(accion);
 
-            /* if: comprueba strcmp(accion, "salir") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_exit(accion))
             {
                 bigint_free(&delta);
@@ -1577,21 +1389,18 @@ int main(void)
                 return 0;
             }
 
-            /* if: comprueba strcmp(accion, "volver") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_back(accion))
             {
                 bigint_free(&delta);
                 break;
             }
 
-            /* if: comprueba strcmp(accion, "modo") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_mode(accion))
             {
                 bigint_free(&delta);
                 break;
             }
 
-            /* if: comprueba strcmp(accion, "historial") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_history(accion))
             {
                 mostrar_historial_transacciones();
@@ -1600,7 +1409,6 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba strcmp(accion, "resumen") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_summary(accion))
             {
                 mostrar_resumen_moneda(monedas[idxMoneda], &denom, requiereAdmin ? &stock : NULL,
@@ -1610,7 +1418,6 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba strcmp(accion, "snapshot") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_snapshot(accion))
             {
                 ejecutar_operacion_global("snapshot");
@@ -1619,11 +1426,9 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba strcmp(accion, "restaurar") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_restore(accion))
             {
                 ejecutar_operacion_global("restaurar");
-                /* if: comprueba modoActual == MODO_LIMITADO antes de ejecutar esta rama. */
                 if (modoActual == MODO_LIMITADO)
                 {
                     bigint_array_free(&stock);
@@ -1634,7 +1439,6 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba strcmp(accion, "reporte") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_report(accion))
             {
                 ejecutar_operacion_global("reporte");
@@ -1642,7 +1446,6 @@ int main(void)
                 bigint_free(&delta);
                 continue;
             }
-            /* if: comprueba strcmp(accion, "json") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_json(accion))
             {
                 ejecutar_operacion_global("json");
@@ -1650,7 +1453,6 @@ int main(void)
                 bigint_free(&delta);
                 continue;
             }
-            /* if: comprueba strcmp(accion, "calcular") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_calculate(accion))
             {
                 calcular_y_aplicar_cambio(modoActual, monedas[idxMoneda], &denom, &stock, 0, 0);
@@ -1658,27 +1460,23 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba strcmp(accion, "caja") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_register(accion))
             {
                 calcular_y_aplicar_cambio(modoActual, monedas[idxMoneda], &denom, &stock, 1, 0);
                 bigint_free(&delta);
                 continue;
             }
-            /* if: comprueba strcmp(accion, "limite") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_limit(accion))
             {
                 calcular_y_aplicar_cambio(modoActual, monedas[idxMoneda], &denom, &stock, 0, 1);
                 bigint_free(&delta);
                 continue;
             }
-            /* if: comprueba strcmp(accion, "especifico") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_specific(accion))
             {
                 BigIntArray entregadas = {0};
                 BigIntArray devolucion = {0};
 
-                /* if: comprueba !pedir_cantidades_por_denominacion(&denom, "Monedas/Billetes entregad... antes de ejecutar esta rama. */
                 if (!pedir_cantidades_por_denominacion(
                         &denom,
                         TR("Monedas/Billetes entregados por el usuario:",
@@ -1698,13 +1496,11 @@ int main(void)
                     continue;
                 }
 
-                /* if: comprueba (requiereAdmin && aplicar_cambio_especifico(monedas[idxMoneda], &deno... antes de ejecutar esta rama. */
                 if ((requiereAdmin && aplicar_cambio_especifico(monedas[idxMoneda], &denom, &stock,
                                                                 &entregadas, &devolucion)) ||
                     (!requiereAdmin &&
                      validar_cambio_especifico_ilimitado(&denom, &entregadas, &devolucion)))
                 {
-                    /* if: comprueba !requiereAdmin antes de ejecutar esta rama. */
                     if (!requiereAdmin)
                     {
                         printf("%s\n", TR("Cambio especifico aplicado en modo ilimitado.",
@@ -1714,10 +1510,8 @@ int main(void)
 
                     printf("%s\n",
                            TR("Cambio especifico entregado:", "Specific change delivered:"));
-                    /* for: itera segun size_t i = 0; i < denom.len; i++ para recorrer el bloque. */
                     for (size_t i = 0; i < denom.len; i++)
                     {
-                        /* if: comprueba bigint_is_zero(&devolucion.items[i]) antes de ejecutar esta rama. */
                         if (bigint_is_zero(&devolucion.items[i]))
                             continue;
                         printf("  %s c -> %s\n", denom.items[i].digits, devolucion.items[i].digits);
@@ -1730,7 +1524,6 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba !requiereAdmin antes de ejecutar esta rama. */
             if (!requiereAdmin)
             {
                 printf("%s\n", TR("Accion invalida para modo stock ilimitado.",
@@ -1739,7 +1532,6 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba strcmp(accion, "anadir") == 0 antes de ejecutar esta rama. */
             if (progvoraz_cmd_is_add(accion))
                 esSuma = 1;
             /* if: comprueba strcmp(accion, "quitar") == 0 antes de continuar con esta alternativa. */
@@ -1752,7 +1544,6 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba pedir_indice(denom.len, &idxDen) <= 0 antes de ejecutar esta rama. */
             if (pedir_indice(denom.len, &idxDen) <= 0)
             {
                 printf("%s\n", TR("Indice invalido.", "Invalid index."));
@@ -1760,7 +1551,6 @@ int main(void)
                 continue;
             }
 
-            /* if: comprueba pedir_cantidad(&delta) <= 0 antes de ejecutar esta rama. */
             if (pedir_cantidad(&delta) <= 0)
             {
                 printf("%s\n", TR("Cantidad invalida.", "Invalid quantity."));
@@ -1794,7 +1584,6 @@ int main(void)
 
 #else
 /* main: Punto de entrada principal. Configura el entorno y lanza la ejecucion. */
-/* funcion main: contiene la logica principal de esta operacion. */
 int main(void)
 {
     return 0;

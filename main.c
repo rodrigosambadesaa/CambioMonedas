@@ -29,7 +29,6 @@
 extern int setenv(const char *name, const char *value, int overwrite);
 #endif
 
-/* funcion print_help: contiene la logica principal de esta operacion. */
 static void print_help(const char *prog)
 {
     printf("%s: %s [options]\n", progvoraz_tr("Uso", "Usage"), prog);
@@ -79,15 +78,12 @@ static void print_help(const char *prog)
            progvoraz_tr("Muestra esta ayuda.", "Show this help message."));
 }
 
-/* funcion print_version: contiene la logica principal de esta operacion. */
 static void print_version(void)
 {
     FILE *f = fopen("VERSIONES.md", "r");
-    /* if: comprueba f antes de ejecutar esta rama. */
     if (f)
     {
         char linea[256];
-        /* if: comprueba fgets(linea, sizeof(linea), f) antes de ejecutar esta rama. */
         if (fgets(linea, sizeof(linea), f))
         {
             /* Imprime la primera linea util como version */
@@ -107,7 +103,6 @@ static void print_version(void)
     }
 }
 
-/* funcion main: contiene la logica principal de esta operacion. */
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "--preview-change") == 0)
@@ -132,17 +127,14 @@ int main(int argc, char **argv)
     const char *convert_amount = NULL; /* in cents */
     int convert_use_stock = 0;
 
-    /* for: itera segun int i = 1; i < argc; i++ para recorrer el bloque. */
     progvoraz_locale_init_from_env();
     for (int i = 1; i < argc; i++)
     {
-        /* if: comprueba strcmp(argv[i], "--lang") == 0 && i + 1 < argc antes de ejecutar esta rama. */
         if (strcmp(argv[i], "--lang") == 0 && i + 1 < argc)
         {
             lang_code = argv[++i];
             progvoraz_locale_set_from_code(lang_code);
         }
-        /* if: comprueba strcmp(argv[i], "--input") == 0 && i + 1 < argc antes de ejecutar esta rama. */
         else if (strcmp(argv[i], "--input") == 0 && i + 1 < argc)
             input = argv[++i];
         /* if: comprueba strcmp(argv[i], "--output") == 0 && i + 1 < argc antes de continuar con esta alternativa. */
@@ -209,29 +201,22 @@ int main(int argc, char **argv)
 
     /* Exportar variables de entorno para que otros componentes las lean si es necesario. */
 #ifdef _WIN32
-    /* if: comprueba json_flag antes de ejecutar esta rama. */
     if (json_flag)
         _putenv_s("PROGVORAZ_JSON", "1");
-    /* if: comprueba configpath antes de ejecutar esta rama. */
     if (configpath)
         _putenv_s("PROGVORAZ_CONFIG", configpath);
-    /* if: comprueba lang_code != NULL antes de ejecutar esta rama. */
     if (lang_code != NULL)
         _putenv_s("PROGVORAZ_LANG", progvoraz_lang_code());
 #else
-    /* if: comprueba json_flag antes de ejecutar esta rama. */
     if (json_flag)
         setenv("PROGVORAZ_JSON", "1", 1);
-    /* if: comprueba configpath antes de ejecutar esta rama. */
     if (configpath)
         setenv("PROGVORAZ_CONFIG", configpath, 1);
-    /* if: comprueba lang_code != NULL antes de ejecutar esta rama. */
     if (lang_code != NULL)
         setenv("PROGVORAZ_LANG", progvoraz_lang_code(), 1);
 #endif
 
     /* Operaciones no interactivas adicionales: exportar stock JSON o reporte. */
-    /* if: comprueba export_stock_json_path antes de ejecutar esta rama. */
     if (export_stock_json_path)
     {
         if (!destino_exportacion_seguro(export_stock_json_path))
@@ -239,7 +224,6 @@ int main(int argc, char **argv)
             fprintf(stderr, "Destino de exportacion reservado para archivos operativos.\n");
             return 2;
         }
-        /* if: comprueba export_stock_json(export_stock_json_path) antes de ejecutar esta rama. */
         if (export_stock_json(export_stock_json_path))
         {
             printf("Stock exportado a %s\n", export_stock_json_path);
@@ -251,10 +235,8 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    /* if: comprueba export_report_path antes de ejecutar esta rama. */
     if (export_report_path)
     {
-        /* if: comprueba exportar_reporte_global(export_report_path) antes de ejecutar esta rama. */
         if (exportar_reporte_global(export_report_path))
         {
             printf("Reporte global exportado a %s\n", export_report_path);
@@ -267,11 +249,9 @@ int main(int argc, char **argv)
     }
 
     /* Modo servidor HTTP (bloqueante) */
-    /* if: comprueba server_flag antes de ejecutar esta rama. */
     if (server_flag)
     {
         int rc = run_http_server(server_port ? server_port : "8080");
-        /* if: comprueba rc != 0 antes de ejecutar esta rama. */
         if (rc != 0)
         {
             fprintf(stderr,
@@ -284,7 +264,6 @@ int main(int argc, char **argv)
     }
 
     /* Modo convert CLI no interactivo */
-    /* if: comprueba convert_flag antes de ejecutar esta rama. */
     if (convert_flag)
     {
         char tasa[128] = {0};
@@ -311,7 +290,6 @@ int main(int argc, char **argv)
         BigIntArray stock = {0};
         BigIntArray solucion = {0};
         const char *to_key = progvoraz_map_currency_key(convert_to);
-        /* if: comprueba to_key == NULL || !validar_consistencia_moneda(to_key) || !cargar_den... antes de ejecutar esta rama. */
         if (to_key == NULL || !validar_consistencia_moneda(to_key) ||
             !cargar_denominaciones_moneda(to_key, &monedas))
         {
@@ -323,10 +301,8 @@ int main(int argc, char **argv)
             return 2;
         }
 
-        /* if: comprueba convert_use_stock antes de ejecutar esta rama. */
         if (convert_use_stock)
         {
-            /* if: comprueba !cargar_stock_moneda(to_key, &stock) antes de ejecutar esta rama. */
             if (!cargar_stock_moneda(to_key, &stock))
             {
                 fprintf(stderr,
@@ -340,13 +316,11 @@ int main(int argc, char **argv)
         }
 
         int rc;
-        /* if: comprueba convert_use_stock antes de ejecutar esta rama. */
         if (convert_use_stock)
             rc = calcular_cambio_optimo_stock(&montoDestino, &monedas, &stock, &solucion);
         else
             rc = calcular_cambio_optimo(&montoDestino, &monedas, &solucion);
 
-        /* if: comprueba rc antes de ejecutar esta rama. */
         if (rc)
         {
             app_console_imprimir_resultado(&monedas, &solucion, convert_use_stock ? &stock : NULL,
@@ -370,12 +344,10 @@ int main(int argc, char **argv)
     }
 
     /* Modo GUI: lanzar ejecutable gráfico si disponible. */
-    /* if: comprueba gui_flag antes de ejecutar esta rama. */
     if (gui_flag)
     {
         int launched = progvoraz_launch_gui_nonblocking();
 
-        /* if: comprueba !launched antes de ejecutar esta rama. */
         if (!launched)
             fprintf(stderr, "%s\n",
                     progvoraz_tr("No se encontro ejecutable GUI (progvoraz_gui).",
@@ -385,20 +357,16 @@ int main(int argc, char **argv)
     }
 
     /* Modo Docker/streaming: leer stdin y escribir stdout. */
-    /* if: comprueba docker_flag antes de ejecutar esta rama. */
     if (docker_flag)
     {
-        /* if: comprueba !batch_process_stream(logpath) antes de ejecutar esta rama. */
         if (!batch_process_stream(logpath))
             return 2;
         return 0;
     }
 
     /* Modo batch por archivo (existente comportamiento). */
-    /* if: comprueba input != NULL antes de ejecutar esta rama. */
     if (input != NULL)
     {
-        /* if: comprueba !batch_process_file(input, output, logpath) antes de ejecutar esta rama. */
         if (!batch_process_file(input, output, logpath))
             return 2;
         return 0;

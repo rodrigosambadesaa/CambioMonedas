@@ -5,33 +5,27 @@
 #include <ctype.h>
 #include <math.h>
 
-/* funcion normalize_currency_token: contiene la logica principal de esta operacion. */
 static void normalize_currency_token(const char *input, char *output, size_t output_size)
 {
     size_t i = 0;
     size_t j = 0;
 
-    /* if: comprueba output == NULL || output_size == 0 antes de ejecutar esta rama. */
     if (output == NULL || output_size == 0)
         return;
 
     output[0] = '\0';
-    /* if: comprueba input == NULL antes de ejecutar esta rama. */
     if (input == NULL)
         return;
 
-    /* while: repite el bloque mientras se cumpla input[i] != '\0' && j + 1 < output_size. */
     while (input[i] != '\0' && j + 1 < output_size)
     {
         unsigned char c = (unsigned char)input[i];
 
-        /* if: comprueba c == 0xC3 && input[i + 1] != '\0' antes de ejecutar esta rama. */
         if (c == 0xC3 && input[i + 1] != '\0')
         {
             unsigned char s = (unsigned char)input[i + 1];
             char replacement = '\0';
 
-            /* if: comprueba s == 0xA1 || s == 0x81 antes de ejecutar esta rama. */
             if (s == 0xA1 || s == 0x81)
                 replacement = 'a';
             /* if: comprueba s == 0xA9 || s == 0x89 antes de continuar con esta alternativa. */
@@ -50,7 +44,6 @@ static void normalize_currency_token(const char *input, char *output, size_t out
             else if (s == 0xB1 || s == 0x91)
                 replacement = 'n';
 
-            /* if: comprueba replacement != '\0' antes de ejecutar esta rama. */
             if (replacement != '\0')
             {
                 output[j++] = replacement;
@@ -59,7 +52,6 @@ static void normalize_currency_token(const char *input, char *output, size_t out
             }
         }
 
-        /* if: comprueba c == ' ' || c == '-' antes de ejecutar esta rama. */
         if (c == ' ' || c == '-')
             output[j++] = '_';
         else
@@ -70,21 +62,17 @@ static void normalize_currency_token(const char *input, char *output, size_t out
     output[j] = '\0';
 }
 
-/* funcion currency_to_iso_code: contiene la logica principal de esta operacion. */
 static int currency_to_iso_code(const char *input, char *output, size_t output_size)
 {
     char normalized[64];
 
-    /* if: comprueba output == NULL || output_size < 4 antes de ejecutar esta rama. */
     if (output == NULL || output_size < 4)
         return 0;
 
     normalize_currency_token(input, normalized, sizeof(normalized));
-    /* if: comprueba normalized[0] == '\0' antes de ejecutar esta rama. */
     if (normalized[0] == '\0')
         return 0;
 
-    /* if: comprueba strcmp(normalized, "eur") == 0 || strcmp(normalized, "euro") == 0 ||... antes de ejecutar esta rama. */
     if (strcmp(normalized, "eur") == 0 || strcmp(normalized, "euro") == 0 ||
         strcmp(normalized, "euros") == 0)
         strncpy(output, "EUR", output_size);
@@ -373,7 +361,6 @@ struct memchunk
     size_t size;
 };
 
-/* funcion write_cb: contiene la logica principal de esta operacion. */
 static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata)
 {
     size_t realsize = size * nmemb;
@@ -383,7 +370,6 @@ static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata)
     if (realsize > 16384 || m->size > 16384 - realsize)
         return 0;
     char *tmp = realloc(m->data, m->size + realsize + 1);
-    /* if: comprueba !tmp antes de ejecutar esta rama. */
     if (!tmp)
         return 0;
     m->data = tmp;
@@ -393,12 +379,10 @@ static size_t write_cb(void *ptr, size_t size, size_t nmemb, void *userdata)
     return realsize;
 }
 
-/* funcion fetch_exchange_rate: contiene la logica principal de esta operacion. */
 static int fetch_remote_decimal_rate(const char *from_code, const char *to_code, char *text_out,
                                      size_t output_size)
 {
     CURL *curl = curl_easy_init();
-    /* if: comprueba !curl antes de ejecutar esta rama. */
     if (!curl)
         return 0;
 

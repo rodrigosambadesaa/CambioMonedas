@@ -98,16 +98,13 @@ static int cargar_moneda_seleccionada(void);
 static int ejecutar_conversion_gui(void);
 
 /* registrar_historial: Guarda transacciones en historial.txt */
-/* funcion registrar_historial: contiene la logica principal de esta operacion. */
 static void registrar_historial(const char *mensaje)
 {
     FILE *fp = fopen("historial.txt", "a");
-    /* if: comprueba fp antes de ejecutar esta rama. */
     if (fp)
     {
         time_t t = time(NULL);
         struct tm *tm_info = localtime(&t);
-        /* if: comprueba tm_info antes de ejecutar esta rama. */
         if (tm_info)
         {
             fprintf(fp, "[%04d-%02d-%02d %02d:%02d:%02d] %s\n", tm_info->tm_year + 1900,
@@ -118,13 +115,11 @@ static void registrar_historial(const char *mensaje)
     }
 }
 
-/* funcion registrar_historialf: contiene la logica principal de esta operacion. */
 static void registrar_historialf(const char *fmt, ...)
 {
     char mensaje[512];
     va_list args;
 
-    /* if: comprueba fmt == NULL antes de ejecutar esta rama. */
     if (fmt == NULL)
         return;
 
@@ -135,19 +130,15 @@ static void registrar_historialf(const char *fmt, ...)
 }
 
 /* es_numero: Revisa si una cadena entrante es estrictamente numerica (ej: '500'). */
-/* funcion es_numero: contiene la logica principal de esta operacion. */
 static int es_numero(const char *s)
 {
     size_t i;
 
-    /* if: comprueba s == NULL || s[0] == '\0' antes de ejecutar esta rama. */
     if (s == NULL || s[0] == '\0')
         return 0;
 
-    /* for: itera segun i = 0; s[i] != '\0'; i++ para recorrer el bloque. */
     for (i = 0; s[i] != '\0'; i++)
     {
-        /* if: comprueba !isdigit((unsigned char)s[i]) antes de ejecutar esta rama. */
         if (!isdigit((unsigned char)s[i]))
             return 0;
     }
@@ -156,7 +147,6 @@ static int es_numero(const char *s)
 }
 
 /* liberar_datos_moneda: Macro local para purgar cache de DB en UI y reiniciar a neutro. */
-/* funcion liberar_datos_moneda: contiene la logica principal de esta operacion. */
 static void liberar_datos_moneda(void)
 {
     bigint_array_free(&g_denom);
@@ -165,31 +155,25 @@ static void liberar_datos_moneda(void)
 }
 
 /* cargar_nombres_moneda: Parser simplificado que lee "monedas.txt" buscando los PAISES/NOMBRES y no sus denominaciones en si. */
-/* funcion cargar_nombres_moneda: contiene la logica principal de esta operacion. */
 static int cargar_nombres_moneda(void)
 {
     FILE *fp = fopen("monedas.txt", "r");
     char token[256];
 
     g_monedasCount = 0;
-    /* if: comprueba fp == NULL antes de ejecutar esta rama. */
     if (fp == NULL)
         return 0;
 
     /* Extrae iterativamente palabras (ignorando blancos y tabs autom.) */
-    /* while: repite el bloque mientras se cumpla fscanf(fp, "%255s", token) == 1. */
     while (fscanf(fp, "%255s", token) == 1)
     {
         /* Si NO es numero, lo asumimos como el titular o nombre identificador de la divisa (ej "euro"). */
-        /* if: comprueba !es_numero(token) antes de ejecutar esta rama. */
         if (!es_numero(token))
         {
             int yaExiste = 0;
-            /* for: itera segun int i = 0; i < g_monedasCount; i++ para recorrer el bloque. */
             for (int i = 0; i < g_monedasCount; i++)
             {
                 /* Previene leer divisas duplicadas que alguien escribio mal en el TXT. */
-                /* if: comprueba strcmp(g_monedas[i], token) == 0 antes de ejecutar esta rama. */
                 if (strcmp(g_monedas[i], token) == 0)
                 {
                     yaExiste = 1;
@@ -198,11 +182,9 @@ static int cargar_nombres_moneda(void)
             }
 
             /* Si superó la prueba de duplicidad y aún caben en el selector Combo de Windows... */
-            /* if: comprueba !yaExiste && g_monedasCount < MAX_MONEDAS antes de ejecutar esta rama. */
             if (!yaExiste && g_monedasCount < MAX_MONEDAS)
             {
                 size_t n = strlen(token);
-                /* if: comprueba n >= MAX_NOMBRE antes de ejecutar esta rama. */
                 if (n >= MAX_NOMBRE)
                     n = MAX_NOMBRE - 1;
                 memcpy(g_monedas[g_monedasCount], token, n);
@@ -217,45 +199,36 @@ static int cargar_nombres_moneda(void)
 }
 
 /* refrescar_combo_monedas: Vacia y repuebla el Dropdown de Windows API listando las monedas halladas. */
-/* funcion refrescar_combo_monedas: contiene la logica principal de esta operacion. */
 static void refrescar_combo_monedas(void)
 {
     SendMessageA(g_comboMoneda, CB_RESETCONTENT, 0, 0);
 
-    /* for: itera segun int i = 0; i < g_monedasCount; i++ para recorrer el bloque. */
     for (int i = 0; i < g_monedasCount; i++)
         SendMessageA(g_comboMoneda, CB_ADDSTRING, 0, (LPARAM)g_monedas[i]);
 
-    /* if: comprueba g_monedasCount > 0 antes de ejecutar esta rama. */
     if (g_monedasCount > 0)
         SendMessageA(g_comboMoneda, CB_SETCURSEL, 0, 0);
 }
 
 /* mostrar_error: Dispara un Error MsgBox nativo de OS. */
-/* funcion mostrar_error: contiene la logica principal de esta operacion. */
 static void mostrar_error(const char *titulo, const char *mensaje)
 {
     MessageBoxA(NULL, mensaje, titulo, MB_ICONERROR | MB_OK);
 }
 
 /* mostrar_info: Dispara una Dialog Info MsgBox nativa. */
-/* funcion mostrar_info: contiene la logica principal de esta operacion. */
 static void mostrar_info(const char *titulo, const char *mensaje)
 {
     MessageBoxA(NULL, mensaje, titulo, MB_ICONINFORMATION | MB_OK);
 }
 
-/* funcion ejecutar_operacion_global_gui: contiene la logica principal de esta operacion. */
 static void ejecutar_operacion_global_gui(const char *accion)
 {
-    /* if: comprueba accion == NULL antes de ejecutar esta rama. */
     if (accion == NULL)
         return;
 
-    /* if: comprueba strcmp(accion, "snapshot") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "snapshot") == 0)
     {
-        /* if: comprueba crear_snapshot_stock("stock_snapshot.txt") antes de ejecutar esta rama. */
         if (crear_snapshot_stock("stock_snapshot.txt"))
         {
             registrar_historial("Snapshot de stock creado (windows)");
@@ -270,14 +243,11 @@ static void ejecutar_operacion_global_gui(const char *accion)
         return;
     }
 
-    /* if: comprueba strcmp(accion, "restaurar") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "restaurar") == 0)
     {
-        /* if: comprueba restaurar_snapshot_stock("stock_snapshot.txt") antes de ejecutar esta rama. */
         if (restaurar_snapshot_stock("stock_snapshot.txt"))
         {
             registrar_historial("Stock restaurado desde snapshot (windows)");
-            /* if: comprueba g_monedaActiva >= 0 antes de ejecutar esta rama. */
             if (g_monedaActiva >= 0)
                 cargar_moneda_seleccionada();
             mostrar_info(TR("Restaurar", "Restore"), TR("Stock restaurado desde stock_snapshot.txt",
@@ -292,10 +262,8 @@ static void ejecutar_operacion_global_gui(const char *accion)
         return;
     }
 
-    /* if: comprueba strcmp(accion, "reporte") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "reporte") == 0)
     {
-        /* if: comprueba exportar_reporte_global("reporte_global.txt") antes de ejecutar esta rama. */
         if (exportar_reporte_global("reporte_global.txt"))
         {
             registrar_historial("Reporte global exportado (windows)");
@@ -310,10 +278,8 @@ static void ejecutar_operacion_global_gui(const char *accion)
         return;
     }
 
-    /* if: comprueba strcmp(accion, "json") == 0 antes de ejecutar esta rama. */
     if (strcmp(accion, "json") == 0)
     {
-        /* if: comprueba export_stock_json("stock_out.json") antes de ejecutar esta rama. */
         if (export_stock_json("stock_out.json"))
         {
             registrar_historial("Stock exportado a JSON (windows)");
@@ -329,7 +295,6 @@ static void ejecutar_operacion_global_gui(const char *accion)
 }
 
 /* limpiar_resultado_cambio: Purga el TextBox o ListBox donde se muestran los billetes calculados por el backtracking. */
-/* funcion limpiar_resultado_cambio: contiene la logica principal de esta operacion. */
 static void limpiar_resultado_cambio(void)
 {
     SendMessageA(g_listResultado, LB_RESETCONTENT, 0, 0);
@@ -337,7 +302,6 @@ static void limpiar_resultado_cambio(void)
 }
 
 /* configurar_modo_stock: Enablea/Disablea secciones enteras de la App dependiendo de si clickeamos "Limitado" o "Ilimitado". */
-/* funcion configurar_modo_stock: contiene la logica principal de esta operacion. */
 static void configurar_modo_stock(int limitado)
 {
     g_modo_stock_limitado = limitado ? 1 : 0;
@@ -358,7 +322,6 @@ static void configurar_modo_stock(int limitado)
     EnableWindow(g_editDevolucionCambio, TRUE);
     EnableWindow(g_btnCambioEspecifico, TRUE);
     EnableWindow(g_checkCaja, TRUE);
-    /* if: comprueba SendMessageA(g_checkCaja, BM_GETCHECK, 0, 0) == BST_CHECKED antes de ejecutar esta rama. */
     if (SendMessageA(g_checkCaja, BM_GETCHECK, 0, 0) == BST_CHECKED)
     {
         EnableWindow(g_editPrecio, TRUE);
@@ -375,45 +338,37 @@ static void configurar_modo_stock(int limitado)
 }
 
 /* precargar_ceros_en_edit: Rellena con caracteres '0\n0\n0' las multilines de inputs "por lote" para guiar al usuario. */
-/* funcion precargar_ceros_en_edit: contiene la logica principal de esta operacion. */
 static void precargar_ceros_en_edit(HWND edit)
 {
     char texto[4096];
     size_t pos = 0;
 
     texto[0] = '\0';
-    /* if: comprueba edit == NULL antes de ejecutar esta rama. */
     if (edit == NULL)
         return;
 
     /* Valida y si la divisa no esta cargada... */
-    /* if: comprueba g_denom.items == NULL || g_denom.len == 0 antes de ejecutar esta rama. */
     if (g_denom.items == NULL || g_denom.len == 0)
     {
         SetWindowTextA(edit, "");
         return;
     }
 
-    /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < g_denom.len; i++)
     {
         int escritos;
         size_t restante = sizeof(texto) - pos;
 
-        /* if: comprueba restante <= 1 antes de ejecutar esta rama. */
         if (restante <= 1)
             break;
 
         escritos = snprintf(texto + pos, restante, "%s%s", (i == 0) ? "" : "\r\n", "0");
-        /* if: comprueba escritos < 0 antes de ejecutar esta rama. */
         if (escritos < 0)
             break;
 
         /* Detecta BufferTruncation. */
-        /* if: comprueba (size_t)escritos >= restante antes de ejecutar esta rama. */
         if ((size_t)escritos >= restante)
             /* Detecta BufferTruncation. */
-            /* if: comprueba (size_t)escritos >= restante antes de ejecutar esta rama. */
             if ((size_t)escritos >= restante)
             {
                 pos = sizeof(texto) - 1;
@@ -428,7 +383,6 @@ static void precargar_ceros_en_edit(HWND edit)
 }
 
 /* precargar_cantidades_lote: Macro-funcion que aplica el relleno de ceros a todos los inputs multiline en pantalla. */
-/* funcion precargar_cantidades_lote: contiene la logica principal de esta operacion. */
 static void precargar_cantidades_lote(void)
 {
     precargar_ceros_en_edit(g_editLote);
@@ -437,7 +391,6 @@ static void precargar_cantidades_lote(void)
 }
 
 /* leer_cantidades_desde_edit: Convierte un campo de texto multilinea ("0\n150\n30\n...") en un Array de BigInts manejable. */
-/* funcion leer_cantidades_desde_edit: contiene la logica principal de esta operacion. */
 static int leer_cantidades_desde_edit(HWND edit, BigIntArray *deltas)
 {
     int len;
@@ -447,24 +400,20 @@ static int leer_cantidades_desde_edit(HWND edit, BigIntArray *deltas)
     size_t idx = 0;
 
     /* Valida punteros y estado de base de datos antes de siquiera asomarse a leer UI. */
-    /* if: comprueba edit == NULL || deltas == NULL || g_denom.items == NULL || g_denom.le... antes de ejecutar esta rama. */
     if (edit == NULL || deltas == NULL || g_denom.items == NULL || g_denom.len == 0)
         return 0;
 
     len = GetWindowTextLengthA(edit);
-    /* if: comprueba len <= 0 antes de ejecutar esta rama. */
     if (len <= 0)
         return 0;
 
     buffer = (char *)malloc((size_t)len + 1);
-    /* if: comprueba buffer == NULL antes de ejecutar esta rama. */
     if (buffer == NULL)
         return 0;
 
     GetWindowTextA(edit, buffer, len + 1);
 
     /* Construye el vector de precision arbitraria en memoria usando la dimension de Denominaciones conocidas. */
-    /* if: comprueba !bigint_array_create(deltas, g_denom.len) antes de ejecutar esta rama. */
     if (!bigint_array_create(deltas, g_denom.len))
     {
         free(buffer);
@@ -473,13 +422,11 @@ static int leer_cantidades_desde_edit(HWND edit, BigIntArray *deltas)
 
     token = strtok_s(buffer, " \t\r\n", &ctx);
     /* Itera cada numero hallado en el Multiline. */
-    /* while: repite el bloque mientras se cumpla token != NULL. */
     while (token != NULL)
     {
         BigInt delta = {0};
 
         /* Validador de desbordamiento de Array (ej. el usuario metio MAS lineas de texto que las permitidas por la Divisa). */
-        /* if: comprueba idx >= g_denom.len antes de ejecutar esta rama. */
         if (idx >= g_denom.len)
         {
             bigint_array_free(deltas);
@@ -488,7 +435,6 @@ static int leer_cantidades_desde_edit(HWND edit, BigIntArray *deltas)
         }
 
         /* Si el token hallado es basura ("hola", "NAN", letras...) `bigint_init` fallara y atrapara el error. */
-        /* if: comprueba !bigint_init(&delta, token) antes de ejecutar esta rama. */
         if (!bigint_init(&delta, token))
         {
             bigint_array_free(deltas);
@@ -497,7 +443,6 @@ static int leer_cantidades_desde_edit(HWND edit, BigIntArray *deltas)
         }
 
         /* Inserta el objeto numerico leido en la posicion correspondiente del Array Resultante. */
-        /* if: comprueba !bigint_array_set(deltas, idx, &delta) antes de ejecutar esta rama. */
         if (!bigint_array_set(deltas, idx, &delta))
         {
             bigint_free(&delta);
@@ -514,7 +459,6 @@ static int leer_cantidades_desde_edit(HWND edit, BigIntArray *deltas)
     free(buffer);
 
     /* Validador estricto. Si metió MENOS numeros que los billetes que existen en el pais... */
-    /* if: comprueba idx != g_denom.len antes de ejecutar esta rama. */
     if (idx != g_denom.len)
     {
         bigint_array_free(deltas);
@@ -525,28 +469,23 @@ static int leer_cantidades_desde_edit(HWND edit, BigIntArray *deltas)
 }
 
 /* leer_cantidades_lote: Wrapper simplificado que en ruta predeterminada asume el input box "g_editLote" (Administrador). */
-/* funcion leer_cantidades_lote: contiene la logica principal de esta operacion. */
 static int leer_cantidades_lote(BigIntArray *deltas)
 {
     return leer_cantidades_desde_edit(g_editLote, deltas);
 }
 
 /* ajustar_scroll_horizontal_lista: Funcion para evitar que strings largos en la GUI queden cortados y ocultos. */
-/* funcion ajustar_scroll_horizontal_lista: contiene la logica principal de esta operacion. */
 static void ajustar_scroll_horizontal_lista(HWND lista, int max_chars)
 {
     int extent = max_chars * 8;
-    /* if: comprueba lista == NULL antes de ejecutar esta rama. */
     if (lista == NULL)
         return;
-    /* if: comprueba extent < 0 antes de ejecutar esta rama. */
     if (extent < 0)
         extent = 0;
     SendMessageA(lista, LB_SETHORIZONTALEXTENT, (WPARAM)extent, 0);
 }
 
 /* refrescar_lista_stock: Toma el estado C puro actual y lo PINTA en la GUI Windows (ListBox). */
-/* funcion refrescar_lista_stock: contiene la logica principal de esta operacion. */
 static void refrescar_lista_stock(void)
 {
     char linea[512];
@@ -555,14 +494,11 @@ static void refrescar_lista_stock(void)
     SendMessageA(g_listStock, LB_RESETCONTENT, 0, 0);
     SendMessageA(g_comboDenom, CB_RESETCONTENT, 0, 0);
 
-    /* if: comprueba g_denom.items == NULL antes de ejecutar esta rama. */
     if (g_denom.items == NULL)
         return;
 
-    /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < g_denom.len; i++)
     {
-        /* if: comprueba g_modo_stock_limitado && g_stock.items != NULL && i < g_stock.len antes de ejecutar esta rama. */
         if (g_modo_stock_limitado && g_stock.items != NULL && i < g_stock.len)
             snprintf(linea, sizeof(linea), "Denom %s c -> stock %s", g_denom.items[i].digits,
                      g_stock.items[i].digits);
@@ -570,7 +506,6 @@ static void refrescar_lista_stock(void)
             snprintf(linea, sizeof(linea), "Denom %s c -> stock ilimitado",
                      g_denom.items[i].digits);
 
-        /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
             max_chars = (int)strlen(linea);
 
@@ -580,7 +515,6 @@ static void refrescar_lista_stock(void)
 
     ajustar_scroll_horizontal_lista(g_listStock, max_chars + 4);
 
-    /* if: comprueba g_denom.len > 0 antes de ejecutar esta rama. */
     if (g_denom.len > 0)
         SendMessageA(g_comboDenom, CB_SETCURSEL, 0, 0);
 
@@ -590,35 +524,29 @@ static void refrescar_lista_stock(void)
 }
 
 /* leer_monto_cambio: Trata de jalar la string cruda del TexBox monto principal a una variable BigInt (Modo Clasico). */
-/* funcion leer_monto_cambio: contiene la logica principal de esta operacion. */
 static int leer_monto_cambio(BigInt *monto)
 {
     char buffer[256];
     int len = GetWindowTextA(g_editMonto, buffer, (int)sizeof(buffer));
 
-    /* if: comprueba monto == NULL || g_editMonto == NULL antes de ejecutar esta rama. */
     if (monto == NULL || g_editMonto == NULL)
         return 0;
 
-    /* if: comprueba len <= 0 antes de ejecutar esta rama. */
     if (len <= 0)
         return 0;
 
     return bigint_init(monto, buffer);
 }
 
-/* funcion parse_size_t_positivo_gui: contiene la logica principal de esta operacion. */
 static int parse_size_t_positivo_gui(const char *texto, size_t *valor_out)
 {
     char *fin;
     unsigned long long valor;
 
-    /* if: comprueba texto == NULL || texto[0] == '\0' || valor_out == NULL antes de ejecutar esta rama. */
     if (texto == NULL || texto[0] == '\0' || valor_out == NULL)
         return 0;
 
     valor = strtoull(texto, &fin, 10);
-    /* if: comprueba *fin != '\0' || valor == 0 || valor > (unsigned long long)((size_t)-1) antes de ejecutar esta rama. */
     if (*fin != '\0' || valor == 0 || valor > (unsigned long long)((size_t)-1))
         return 0;
 
@@ -626,36 +554,29 @@ static int parse_size_t_positivo_gui(const char *texto, size_t *valor_out)
     return 1;
 }
 
-/* funcion parse_restriccion_gui: contiene la logica principal de esta operacion. */
 static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_t *max_monedas)
 {
     char limpio[128];
     size_t i = 0;
     size_t j = 0;
 
-    /* if: comprueba entrada == NULL || min_monedas == NULL || max_monedas == NULL antes de ejecutar esta rama. */
     if (entrada == NULL || min_monedas == NULL || max_monedas == NULL)
         return 0;
 
-    /* while: repite el bloque mientras se cumpla entrada[i] != '\0' && j + 1 < sizeof(limpio). */
     while (entrada[i] != '\0' && j + 1 < sizeof(limpio))
     {
-        /* if: comprueba !isspace((unsigned char)entrada[i]) antes de ejecutar esta rama. */
         if (!isspace((unsigned char)entrada[i]))
             limpio[j++] = entrada[i];
         i++;
     }
     limpio[j] = '\0';
 
-    /* if: comprueba limpio[0] == '\0' antes de ejecutar esta rama. */
     if (limpio[0] == '\0')
         return 0;
 
-    /* if: comprueba limpio[0] == '=' antes de ejecutar esta rama. */
     if (limpio[0] == '=')
     {
         size_t exacto;
-        /* if: comprueba !parse_size_t_positivo_gui(limpio + 1, &exacto) antes de ejecutar esta rama. */
         if (!parse_size_t_positivo_gui(limpio + 1, &exacto))
             return 0;
         *min_monedas = exacto;
@@ -665,7 +586,6 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
 
     {
         char *guion = strchr(limpio, '-');
-        /* if: comprueba guion != NULL antes de ejecutar esta rama. */
         if (guion != NULL)
         {
             char izq[64];
@@ -674,7 +594,6 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
             size_t max_v;
             size_t len_izq = (size_t)(guion - limpio);
 
-            /* if: comprueba len_izq == 0 || len_izq >= sizeof(izq) antes de ejecutar esta rama. */
             if (len_izq == 0 || len_izq >= sizeof(izq))
                 return 0;
 
@@ -683,10 +602,8 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
             strncpy(der, guion + 1, sizeof(der) - 1);
             der[sizeof(der) - 1] = '\0';
 
-            /* if: comprueba !parse_size_t_positivo_gui(izq, &min_v) || !parse_size_t_positivo_gui... antes de ejecutar esta rama. */
             if (!parse_size_t_positivo_gui(izq, &min_v) || !parse_size_t_positivo_gui(der, &max_v))
                 return 0;
-            /* if: comprueba min_v > max_v antes de ejecutar esta rama. */
             if (min_v > max_v)
                 return 0;
 
@@ -698,7 +615,6 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
 
     {
         size_t max_v;
-        /* if: comprueba !parse_size_t_positivo_gui(limpio, &max_v) antes de ejecutar esta rama. */
         if (!parse_size_t_positivo_gui(limpio, &max_v))
             return 0;
         *min_monedas = 0;
@@ -708,7 +624,6 @@ static int parse_restriccion_gui(const char *entrada, size_t *min_monedas, size_
 }
 
 /* calcular_y_mostrar_cambio: El CORE del GUI. Une la GUI visual con los motores logicos abstractos del BackEnd 'algoritmo_cambio.c'. */
-/* funcion calcular_y_mostrar_cambio: contiene la logica principal de esta operacion. */
 static int calcular_y_mostrar_cambio(void)
 {
     BigInt monto = {0};
@@ -718,7 +633,6 @@ static int calcular_y_mostrar_cambio(void)
     int max_chars = 0;
 
     /* Obliga al usuario a tener algun pais (Ej. 'dolar') activo antes de presionar BOTON CALCULAR o crasheariamos. */
-    /* if: comprueba g_monedaActiva < 0 antes de ejecutar esta rama. */
     if (g_monedaActiva < 0)
     {
         mostrar_error("Cambio", "Primero carga una moneda.");
@@ -731,10 +645,8 @@ static int calcular_y_mostrar_cambio(void)
     int tiene_limite = 0;
     char bufferLim[256];
 
-    /* if: comprueba GetWindowTextA(g_editLimite, bufferLim, sizeof(bufferLim)) > 0 antes de ejecutar esta rama. */
     if (GetWindowTextA(g_editLimite, bufferLim, sizeof(bufferLim)) > 0)
     {
-        /* if: comprueba parse_restriccion_gui(bufferLim, &min_monedas, &max_monedas) antes de ejecutar esta rama. */
         if (parse_restriccion_gui(bufferLim, &min_monedas, &max_monedas))
         {
             tiene_limite = 1;
@@ -746,14 +658,12 @@ static int calcular_y_mostrar_cambio(void)
         }
     }
 
-    /* if: comprueba es_caja antes de ejecutar esta rama. */
     if (es_caja)
     {
         char bufferPrecio[256], bufferPago[256];
         BigInt precio = {0}, pago = {0};
         GetWindowTextA(g_editPrecio, bufferPrecio, sizeof(bufferPrecio));
         GetWindowTextA(g_editPago, bufferPago, sizeof(bufferPago));
-        /* if: comprueba !bigint_init(&precio, bufferPrecio) || !bigint_init(&pago, bufferPago) antes de ejecutar esta rama. */
         if (!bigint_init(&precio, bufferPrecio) || !bigint_init(&pago, bufferPago))
         {
             mostrar_error("Cambio", "Precio o Pago invalido.");
@@ -761,7 +671,6 @@ static int calcular_y_mostrar_cambio(void)
             bigint_free(&pago);
             return 0;
         }
-        /* if: comprueba bigint_compare(&pago, &precio) < 0 antes de ejecutar esta rama. */
         if (bigint_compare(&pago, &precio) < 0)
         {
             mostrar_error("Cambio", "El pago es menor que el precio.");
@@ -775,7 +684,6 @@ static int calcular_y_mostrar_cambio(void)
     }
     else
     {
-        /* if: comprueba !leer_monto_cambio(&monto) antes de ejecutar esta rama. */
         if (!leer_monto_cambio(&monto))
         {
             mostrar_error("Cambio", "Monto invalido. Usa un entero no negativo en centimos.");
@@ -789,10 +697,8 @@ static int calcular_y_mostrar_cambio(void)
     SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
 
     int ok = 0;
-    /* if: comprueba g_modo_stock_limitado antes de ejecutar esta rama. */
     if (g_modo_stock_limitado)
     {
-        /* if: comprueba tiene_limite antes de ejecutar esta rama. */
         if (tiene_limite)
             ok = calcular_cambio_optimo_stock_con_rango(&monto, &g_denom, &g_stock, min_monedas,
                                                         max_monedas, &solucion);
@@ -801,7 +707,6 @@ static int calcular_y_mostrar_cambio(void)
     }
     else
     {
-        /* if: comprueba tiene_limite antes de ejecutar esta rama. */
         if (tiene_limite)
             ok = calcular_cambio_optimo_con_rango(&monto, &g_denom, min_monedas, max_monedas,
                                                   &solucion);
@@ -809,7 +714,6 @@ static int calcular_y_mostrar_cambio(void)
             ok = calcular_cambio_optimo(&monto, &g_denom, &solucion);
     }
 
-    /* if: comprueba !ok antes de ejecutar esta rama. */
     if (!ok)
     {
         BigInt monto_cubierto = {0};
@@ -818,7 +722,6 @@ static int calcular_y_mostrar_cambio(void)
         int respuesta;
         int ok_cercano;
 
-        /* if: comprueba tiene_limite antes de ejecutar esta rama. */
         if (tiene_limite)
             ok_cercano =
                 g_modo_stock_limitado
@@ -838,12 +741,10 @@ static int calcular_y_mostrar_cambio(void)
         SendMessageA(g_listResultado, LB_ADDSTRING, 0,
                      (LPARAM) "No existe devolucion exacta con los parametros actuales.");
 
-        /* if: comprueba ok_cercano && bigint_subtract(&monto, &monto_cubierto, &faltante) antes de ejecutar esta rama. */
         if (ok_cercano && bigint_subtract(&monto, &monto_cubierto, &faltante))
         {
             snprintf(linea, sizeof(linea), "Sugerencia cercana: %s c (faltan %s c)",
                      monto_cubierto.digits, faltante.digits);
-            /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
             if ((int)strlen(linea) > max_chars)
                 max_chars = (int)strlen(linea);
             SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
@@ -852,10 +753,8 @@ static int calcular_y_mostrar_cambio(void)
                 NULL, "No existe devolucion exacta.\nDeseas aceptar la sugerencia cercana?",
                 "Sugerencia cercana", MB_ICONQUESTION | MB_YESNO);
 
-            /* if: comprueba respuesta == IDYES antes de ejecutar esta rama. */
             if (respuesta == IDYES)
             {
-                /* if: comprueba g_modo_stock_limitado antes de ejecutar esta rama. */
                 if (g_modo_stock_limitado)
                 {
                     if (!consumir_stock_moneda_transaccional(g_monedas[g_monedaActiva], &sugerencia,
@@ -879,22 +778,18 @@ static int calcular_y_mostrar_cambio(void)
                              (LPARAM) "Operacion cancelada: no se aplico cambio.");
             }
 
-            /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
             for (size_t i = 0; i < g_denom.len; i++)
             {
-                /* if: comprueba bigint_is_zero(&sugerencia.items[i]) antes de ejecutar esta rama. */
                 if (bigint_is_zero(&sugerencia.items[i]))
                     continue;
 
                 snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
                          sugerencia.items[i].digits);
-                /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
                 if ((int)strlen(linea) > max_chars)
                     max_chars = (int)strlen(linea);
                 SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
             }
 
-            /* if: comprueba g_modo_stock_limitado && respuesta != IDYES antes de ejecutar esta rama. */
             if (g_modo_stock_limitado && respuesta != IDYES)
                 SendMessageA(g_listResultado, LB_ADDSTRING, 0,
                              (LPARAM) "Nota: la sugerencia cercana no se aplico al stock.");
@@ -909,16 +804,13 @@ static int calcular_y_mostrar_cambio(void)
         return 0;
     }
 
-    /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < g_denom.len; i++)
     {
-        /* if: comprueba bigint_is_zero(&solucion.items[i]) antes de ejecutar esta rama. */
         if (bigint_is_zero(&solucion.items[i]))
             continue;
 
         snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
                  solucion.items[i].digits);
-        /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
             max_chars = (int)strlen(linea);
         SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
@@ -926,12 +818,10 @@ static int calcular_y_mostrar_cambio(void)
     }
 
     /* Caso Edge matematico: Nos pidieron cambiar '0' dineros, y el DP retorno true que la formula es DevolverCero. */
-    /* if: comprueba !hay_items antes de ejecutar esta rama. */
     if (!hay_items)
     {
         SendMessageA(g_listResultado, LB_ADDSTRING, 0,
                      (LPARAM) "No se requieren monedas para devolver 0.");
-        /* if: comprueba (int)strlen("No se requieren monedas para devolver 0.") > max_chars antes de ejecutar esta rama. */
         if ((int)strlen("No se requieren monedas para devolver 0.") > max_chars)
             max_chars = (int)strlen("No se requieren monedas para devolver 0.");
     }
@@ -939,7 +829,6 @@ static int calcular_y_mostrar_cambio(void)
     ajustar_scroll_horizontal_lista(g_listResultado, max_chars + 4);
 
     /* Si es el modo irreal que no toca el archivo persistente .txt */
-    /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
     {
         SetWindowTextA(g_editMonto, "");
@@ -966,33 +855,27 @@ static int calcular_y_mostrar_cambio(void)
 }
 
 /* cargar_moneda_seleccionada: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion cargar_moneda_seleccionada: contiene la logica principal de esta operacion. */
 static int cargar_moneda_seleccionada(void)
 {
     int idx = (int)SendMessageA(g_comboMoneda, CB_GETCURSEL, 0, 0);
 
-    /* if: comprueba idx < 0 || idx >= g_monedasCount antes de ejecutar esta rama. */
     if (idx < 0 || idx >= g_monedasCount)
         return 0;
 
     liberar_datos_moneda();
 
-    /* if: comprueba !cargar_denominaciones_moneda(g_monedas[idx], &g_denom) antes de ejecutar esta rama. */
     if (!cargar_denominaciones_moneda(g_monedas[idx], &g_denom))
         return 0;
 
-    /* if: comprueba g_modo_stock_limitado antes de ejecutar esta rama. */
     if (g_modo_stock_limitado)
     {
 
-        /* if: comprueba !cargar_stock_moneda(g_monedas[idx], &g_stock) antes de ejecutar esta rama. */
         if (!cargar_stock_moneda(g_monedas[idx], &g_stock))
         {
             bigint_array_free(&g_denom);
             return 0;
         }
 
-        /* if: comprueba g_denom.len != g_stock.len antes de ejecutar esta rama. */
         if (g_denom.len != g_stock.len)
         {
             liberar_datos_moneda();
@@ -1006,13 +889,11 @@ static int cargar_moneda_seleccionada(void)
 }
 
 /* leer_cantidad_delta: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion leer_cantidad_delta: contiene la logica principal de esta operacion. */
 static int leer_cantidad_delta(BigInt *delta)
 {
     char buffer[256];
     int len = GetWindowTextA(g_editCantidad, buffer, (int)sizeof(buffer));
 
-    /* if: comprueba len <= 0 antes de ejecutar esta rama. */
     if (len <= 0)
         return 0;
 
@@ -1020,11 +901,9 @@ static int leer_cantidad_delta(BigInt *delta)
 }
 
 /* aplicar_cambio_stock: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion aplicar_cambio_stock: contiene la logica principal de esta operacion. */
 static int aplicar_cambio_stock(int esSuma)
 {
 
-    /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
     {
         mostrar_error("Administrador",
@@ -1035,7 +914,6 @@ static int aplicar_cambio_stock(int esSuma)
     int idxDenom;
     BigInt delta = {0};
 
-    /* if: comprueba g_monedaActiva < 0 antes de ejecutar esta rama. */
     if (g_monedaActiva < 0)
     {
         mostrar_error("Administrador", "Primero carga una moneda.");
@@ -1044,14 +922,12 @@ static int aplicar_cambio_stock(int esSuma)
 
     idxDenom = (int)SendMessageA(g_comboDenom, CB_GETCURSEL, 0, 0);
 
-    /* if: comprueba idxDenom < 0 || (size_t)idxDenom >= g_stock.len antes de ejecutar esta rama. */
     if (idxDenom < 0 || (size_t)idxDenom >= g_stock.len)
     {
         mostrar_error("Administrador", "Selecciona una denominacion valida.");
         return 0;
     }
 
-    /* if: comprueba !leer_cantidad_delta(&delta) antes de ejecutar esta rama. */
     if (!leer_cantidad_delta(&delta))
     {
         mostrar_error("Administrador", "Cantidad invalida. Usa un entero no negativo.");
@@ -1078,12 +954,10 @@ static int aplicar_cambio_stock(int esSuma)
 }
 
 /* aplicar_cambio_stock_lote: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion aplicar_cambio_stock_lote: contiene la logica principal de esta operacion. */
 static int aplicar_cambio_stock_lote(int esSuma)
 {
     BigIntArray deltas = {0};
 
-    /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
     {
         mostrar_error("Administrador",
@@ -1091,14 +965,12 @@ static int aplicar_cambio_stock_lote(int esSuma)
         return 0;
     }
 
-    /* if: comprueba g_monedaActiva < 0 || g_stock.items == NULL || g_denom.len != g_stock... antes de ejecutar esta rama. */
     if (g_monedaActiva < 0 || g_stock.items == NULL || g_denom.len != g_stock.len)
     {
         mostrar_error("Administrador", "Primero carga una moneda valida.");
         return 0;
     }
 
-    /* if: comprueba !leer_cantidades_lote(&deltas) antes de ejecutar esta rama. */
     if (!leer_cantidades_lote(&deltas))
     {
         mostrar_error(
@@ -1125,34 +997,27 @@ static int aplicar_cambio_stock_lote(int esSuma)
 }
 
 /* calcular_total_valor: Ejecuta logica del algoritmo o calculos matematicos y de stock. */
-/* funcion calcular_total_valor: contiene la logica principal de esta operacion. */
 static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *cantidades,
                                 BigInt *total)
 {
     BigInt acumulado = {0};
 
-    /* if: comprueba denom == NULL || cantidades == NULL || total == NULL antes de ejecutar esta rama. */
     if (denom == NULL || cantidades == NULL || total == NULL)
         return 0;
-    /* if: comprueba denom->len != cantidades->len antes de ejecutar esta rama. */
     if (denom->len != cantidades->len)
         return 0;
 
-    /* if: comprueba !bigint_init(&acumulado, "0") antes de ejecutar esta rama. */
     if (!bigint_init(&acumulado, "0"))
         return 0;
 
-    /* for: itera segun size_t i = 0; i < denom->len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < denom->len; i++)
     {
         BigInt parcial = {0};
         BigInt nuevo = {0};
 
-        /* if: comprueba bigint_is_zero(&cantidades->items[i]) antes de ejecutar esta rama. */
         if (bigint_is_zero(&cantidades->items[i]))
             continue;
 
-        /* if: comprueba !bigint_multiply(&denom->items[i], &cantidades->items[i], &parcial) || antes de ejecutar esta rama. */
         if (!bigint_multiply(&denom->items[i], &cantidades->items[i], &parcial) ||
             !bigint_add(&acumulado, &parcial, &nuevo))
         {
@@ -1171,7 +1036,6 @@ static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *can
     return 1;
 }
 
-/* funcion mostrar_resumen_moneda_gui: contiene la logica principal de esta operacion. */
 static int mostrar_resumen_moneda_gui(void)
 {
     char mensaje[2048];
@@ -1180,7 +1044,6 @@ static int mostrar_resumen_moneda_gui(void)
     const BigInt *maxDenom;
     size_t i;
 
-    /* if: comprueba g_monedaActiva < 0 || g_denom.items == NULL || g_denom.len == 0 antes de ejecutar esta rama. */
     if (g_monedaActiva < 0 || g_denom.items == NULL || g_denom.len == 0)
     {
         mostrar_error("Resumen", "Primero carga una moneda valida.");
@@ -1189,13 +1052,10 @@ static int mostrar_resumen_moneda_gui(void)
 
     minDenom = &g_denom.items[0];
     maxDenom = &g_denom.items[0];
-    /* for: itera segun i = 1; i < g_denom.len; i++ para recorrer el bloque. */
     for (i = 1; i < g_denom.len; i++)
     {
-        /* if: comprueba bigint_compare(&g_denom.items[i], minDenom) < 0 antes de ejecutar esta rama. */
         if (bigint_compare(&g_denom.items[i], minDenom) < 0)
             minDenom = &g_denom.items[i];
-        /* if: comprueba bigint_compare(&g_denom.items[i], maxDenom) > 0 antes de ejecutar esta rama. */
         if (bigint_compare(&g_denom.items[i], maxDenom) > 0)
             maxDenom = &g_denom.items[i];
     }
@@ -1205,7 +1065,6 @@ static int mostrar_resumen_moneda_gui(void)
                               g_monedas[g_monedaActiva], g_denom.len, minDenom->digits,
                               maxDenom->digits);
 
-    /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
     {
         (void)snprintf(mensaje + usado, sizeof(mensaje) - usado,
@@ -1216,7 +1075,6 @@ static int mostrar_resumen_moneda_gui(void)
         return 1;
     }
 
-    /* if: comprueba g_stock.items == NULL || g_stock.len != g_denom.len antes de ejecutar esta rama. */
     if (g_stock.items == NULL || g_stock.len != g_denom.len)
     {
         mostrar_error("Resumen", "No hay stock valido para calcular resumen.");
@@ -1228,18 +1086,15 @@ static int mostrar_resumen_moneda_gui(void)
         BigInt totalValor = {0};
         int ok = 1;
 
-        /* if: comprueba !bigint_init(&totalPiezas, "0") || !bigint_init(&totalValor, "0") antes de ejecutar esta rama. */
         if (!bigint_init(&totalPiezas, "0") || !bigint_init(&totalValor, "0"))
             ok = 0;
 
-        /* for: itera segun i = 0; ok && i < g_denom.len; i++ para recorrer el bloque. */
         for (i = 0; ok && i < g_denom.len; i++)
         {
             BigInt nuevoTotalPiezas = {0};
             BigInt parcialValor = {0};
             BigInt nuevoTotalValor = {0};
 
-            /* if: comprueba !bigint_add(&totalPiezas, &g_stock.items[i], &nuevoTotalPiezas) || antes de ejecutar esta rama. */
             if (!bigint_add(&totalPiezas, &g_stock.items[i], &nuevoTotalPiezas) ||
                 !bigint_multiply(&g_denom.items[i], &g_stock.items[i], &parcialValor) ||
                 !bigint_add(&totalValor, &parcialValor, &nuevoTotalValor))
@@ -1258,7 +1113,6 @@ static int mostrar_resumen_moneda_gui(void)
             bigint_free(&parcialValor);
         }
 
-        /* if: comprueba !ok antes de ejecutar esta rama. */
         if (!ok)
         {
             bigint_free(&totalPiezas);
@@ -1282,7 +1136,6 @@ static int mostrar_resumen_moneda_gui(void)
     return 1;
 }
 
-/* funcion ejecutar_conversion_gui: contiene la logica principal de esta operacion. */
 static int ejecutar_conversion_gui(void)
 {
     char origen[128];
@@ -1297,21 +1150,18 @@ static int ejecutar_conversion_gui(void)
     int ok;
     int max_chars = 0;
 
-    /* if: comprueba g_monedaActiva < 0 || g_denom.items == NULL || g_denom.len == 0 antes de ejecutar esta rama. */
     if (g_monedaActiva < 0 || g_denom.items == NULL || g_denom.len == 0)
     {
         mostrar_error("Conversion", "Primero carga la moneda destino en la interfaz.");
         return 0;
     }
 
-    /* if: comprueba GetWindowTextA(g_editConvertOrigen, origen, (int)sizeof(origen)) <= 0 antes de ejecutar esta rama. */
     if (GetWindowTextA(g_editConvertOrigen, origen, (int)sizeof(origen)) <= 0)
     {
         mostrar_error("Conversion", "Indica la moneda origen.");
         return 0;
     }
 
-    /* if: comprueba GetWindowTextA(g_editConvertMonto, montoTexto, (int)sizeof(montoTexto)) <= 0 antes de ejecutar esta rama. */
     if (GetWindowTextA(g_editConvertMonto, montoTexto, (int)sizeof(montoTexto)) <= 0 ||
         !bigint_init(&montoOrigen, montoTexto))
     {
@@ -1331,7 +1181,6 @@ static int ejecutar_conversion_gui(void)
         return 0;
     }
 
-    /* if: comprueba usarStock && !cargar_stock_moneda(g_monedas[g_monedaActiva], &stockConversion) antes de ejecutar esta rama. */
     if (usarStock && !cargar_stock_moneda(g_monedas[g_monedaActiva], &stockConversion))
     {
         mostrar_error("Conversion", "No se pudo cargar el stock real de la moneda destino.");
@@ -1344,7 +1193,6 @@ static int ejecutar_conversion_gui(void)
              ? calcular_cambio_optimo_stock(&montoDestino, &g_denom, &stockConversion, &solucion)
              : calcular_cambio_optimo(&montoDestino, &g_denom, &solucion);
 
-    /* if: comprueba !ok antes de ejecutar esta rama. */
     if (!ok)
     {
         mostrar_error("Conversion",
@@ -1363,16 +1211,13 @@ static int ejecutar_conversion_gui(void)
     max_chars = (int)strlen(linea);
     SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
 
-    /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < g_denom.len; i++)
     {
-        /* if: comprueba bigint_is_zero(&solucion.items[i]) antes de ejecutar esta rama. */
         if (bigint_is_zero(&solucion.items[i]))
             continue;
 
         snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
                  solucion.items[i].digits);
-        /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
             max_chars = (int)strlen(linea);
         SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
@@ -1393,7 +1238,6 @@ static int ejecutar_conversion_gui(void)
 }
 
 /* aplicar_cambio_especifico: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion aplicar_cambio_especifico: contiene la logica principal de esta operacion. */
 static int aplicar_cambio_especifico(void)
 {
     BigIntArray entradas = {0};
@@ -1403,14 +1247,12 @@ static int aplicar_cambio_especifico(void)
     char linea[512];
     int max_chars = 0;
 
-    /* if: comprueba g_monedaActiva < 0 || g_denom.items == NULL || g_denom.len == 0 antes de ejecutar esta rama. */
     if (g_monedaActiva < 0 || g_denom.items == NULL || g_denom.len == 0)
     {
         mostrar_error("Cambio especifico", "Primero carga una moneda valida.");
         return 0;
     }
 
-    /* if: comprueba !leer_cantidades_desde_edit(g_editEntradaCambio, &entradas) || antes de ejecutar esta rama. */
     if (!leer_cantidades_desde_edit(g_editEntradaCambio, &entradas) ||
         !leer_cantidades_desde_edit(g_editDevolucionCambio, &devolucion))
     {
@@ -1422,7 +1264,6 @@ static int aplicar_cambio_especifico(void)
         return 0;
     }
 
-    /* if: comprueba !calcular_total_valor(&g_denom, &entradas, &totalEntrada) || antes de ejecutar esta rama. */
     if (!calcular_total_valor(&g_denom, &entradas, &totalEntrada) ||
         !calcular_total_valor(&g_denom, &devolucion, &totalDevolucion))
     {
@@ -1434,7 +1275,6 @@ static int aplicar_cambio_especifico(void)
         return 0;
     }
 
-    /* if: comprueba bigint_compare(&totalEntrada, &totalDevolucion) != 0 antes de ejecutar esta rama. */
     if (bigint_compare(&totalEntrada, &totalDevolucion) != 0)
     {
         mostrar_error("Cambio especifico",
@@ -1446,7 +1286,6 @@ static int aplicar_cambio_especifico(void)
         return 0;
     }
 
-    /* if: comprueba !g_modo_stock_limitado antes de ejecutar esta rama. */
     if (!g_modo_stock_limitado)
     {
         limpiar_resultado_cambio();
@@ -1454,16 +1293,13 @@ static int aplicar_cambio_especifico(void)
                  totalEntrada.digits);
         max_chars = (int)strlen(linea);
         SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
-        /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
         for (size_t i = 0; i < g_denom.len; i++)
         {
-            /* if: comprueba bigint_is_zero(&devolucion.items[i]) antes de ejecutar esta rama. */
             if (bigint_is_zero(&devolucion.items[i]))
                 continue;
 
             snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
                      devolucion.items[i].digits);
-            /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
             if ((int)strlen(linea) > max_chars)
                 max_chars = (int)strlen(linea);
             SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
@@ -1479,7 +1315,6 @@ static int aplicar_cambio_especifico(void)
         return 1;
     }
 
-    /* if: comprueba g_stock.items == NULL || g_denom.len != g_stock.len antes de ejecutar esta rama. */
     if (g_stock.items == NULL || g_denom.len != g_stock.len)
     {
         mostrar_error("Cambio especifico", "No hay stock cargado para modo limitado.");
@@ -1507,16 +1342,13 @@ static int aplicar_cambio_especifico(void)
     snprintf(linea, sizeof(linea), "Cambio especifico aplicado: %s c", totalEntrada.digits);
     max_chars = (int)strlen(linea);
     SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
-    /* for: itera segun size_t i = 0; i < g_denom.len; i++ para recorrer el bloque. */
     for (size_t i = 0; i < g_denom.len; i++)
     {
-        /* if: comprueba bigint_is_zero(&devolucion.items[i]) antes de ejecutar esta rama. */
         if (bigint_is_zero(&devolucion.items[i]))
             continue;
 
         snprintf(linea, sizeof(linea), "%s c -> %s", g_denom.items[i].digits,
                  devolucion.items[i].digits);
-        /* if: comprueba (int)strlen(linea) > max_chars antes de ejecutar esta rama. */
         if ((int)strlen(linea) > max_chars)
             max_chars = (int)strlen(linea);
         SendMessageA(g_listResultado, LB_ADDSTRING, 0, (LPARAM)linea);
@@ -1533,7 +1365,6 @@ static int aplicar_cambio_especifico(void)
 }
 
 /* crear_controles: Gestiona la inicializacion y el ciclo de mensajes de la interfaz de usuario. */
-/* funcion crear_controles: contiene la logica principal de esta operacion. */
 static void crear_controles(HWND hwnd)
 {
     CreateWindowA("STATIC", TR("Panel Principal", "Main Panel"), WS_CHILD | WS_VISIBLE | SS_LEFT,
@@ -1703,7 +1534,6 @@ static void crear_controles(HWND hwnd)
 }
 
 /* wnd_proc: Gestiona la inicializacion y el ciclo de mensajes de la interfaz de usuario. */
-/* funcion wnd_proc: contiene la logica principal de esta operacion. */
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 
@@ -1713,7 +1543,6 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     case WM_CREATE:
         crear_controles(hwnd);
 
-        /* if: comprueba !cargar_nombres_moneda() antes de ejecutar esta rama. */
         if (!cargar_nombres_moneda())
         {
             mostrar_error("Inicio", "No se pudieron leer monedas desde monedas.txt");
@@ -1725,21 +1554,17 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     {
         int id = LOWORD(wParam);
 
-        /* if: comprueba id == ID_BTN_CARGAR antes de ejecutar esta rama. */
         if (id == ID_BTN_CARGAR)
         {
-            /* if: comprueba !cargar_moneda_seleccionada() antes de ejecutar esta rama. */
             if (!cargar_moneda_seleccionada())
                 mostrar_error("Carga", "No se pudo cargar moneda/stock.");
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_RECARGAR antes de ejecutar esta rama. */
         if (id == ID_BTN_RECARGAR)
         {
             int idx_prev = (int)SendMessageA(g_comboMoneda, CB_GETCURSEL, 0, 0);
 
-            /* if: comprueba !cargar_nombres_moneda() antes de ejecutar esta rama. */
             if (!cargar_nombres_moneda())
             {
                 mostrar_error("Recarga", "No se pudieron recargar monedas.");
@@ -1749,11 +1574,9 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             liberar_datos_moneda();
             refrescar_combo_monedas();
 
-            /* if: comprueba idx_prev >= 0 && idx_prev < g_monedasCount antes de ejecutar esta rama. */
             if (idx_prev >= 0 && idx_prev < g_monedasCount)
                 SendMessageA(g_comboMoneda, CB_SETCURSEL, (WPARAM)idx_prev, 0);
 
-            /* if: comprueba !cargar_moneda_seleccionada() antes de ejecutar esta rama. */
             if (!cargar_moneda_seleccionada())
             {
                 mostrar_error("Recarga", "No se pudo recargar moneda/stock.");
@@ -1762,87 +1585,74 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_AGREGAR antes de ejecutar esta rama. */
         if (id == ID_BTN_AGREGAR)
         {
             aplicar_cambio_stock(1);
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_QUITAR antes de ejecutar esta rama. */
         if (id == ID_BTN_QUITAR)
         {
             aplicar_cambio_stock(0);
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_AGREGAR_LOTE antes de ejecutar esta rama. */
         if (id == ID_BTN_AGREGAR_LOTE)
         {
             aplicar_cambio_stock_lote(1);
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_QUITAR_LOTE antes de ejecutar esta rama. */
         if (id == ID_BTN_QUITAR_LOTE)
         {
             aplicar_cambio_stock_lote(0);
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_HISTORIAL antes de ejecutar esta rama. */
         if (id == ID_BTN_HISTORIAL)
         {
             system("notepad historial.txt");
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_RESUMEN antes de ejecutar esta rama. */
         if (id == ID_BTN_RESUMEN)
         {
             mostrar_resumen_moneda_gui();
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_SNAPSHOT antes de ejecutar esta rama. */
         if (id == ID_BTN_SNAPSHOT)
         {
             ejecutar_operacion_global_gui("snapshot");
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_RESTAURAR antes de ejecutar esta rama. */
         if (id == ID_BTN_RESTAURAR)
         {
             ejecutar_operacion_global_gui("restaurar");
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_REPORTE antes de ejecutar esta rama. */
         if (id == ID_BTN_REPORTE)
         {
             ejecutar_operacion_global_gui("reporte");
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_EXPORT_JSON antes de ejecutar esta rama. */
         if (id == ID_BTN_EXPORT_JSON)
         {
             ejecutar_operacion_global_gui("json");
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_CONVERTIR antes de ejecutar esta rama. */
         if (id == ID_BTN_CONVERTIR)
         {
             ejecutar_conversion_gui();
             return 0;
         }
 
-        /* if: comprueba id == ID_CHECK_CAJA antes de ejecutar esta rama. */
         if (id == ID_CHECK_CAJA)
         {
-            /* if: comprueba SendMessageA(g_checkCaja, BM_GETCHECK, 0, 0) == BST_CHECKED antes de ejecutar esta rama. */
             if (SendMessageA(g_checkCaja, BM_GETCHECK, 0, 0) == BST_CHECKED)
             {
                 EnableWindow(g_editPrecio, TRUE);
@@ -1858,32 +1668,27 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_CALCULAR antes de ejecutar esta rama. */
         if (id == ID_BTN_CALCULAR)
         {
             calcular_y_mostrar_cambio();
             return 0;
         }
 
-        /* if: comprueba id == ID_BTN_CAMBIO_ESPECIFICO antes de ejecutar esta rama. */
         if (id == ID_BTN_CAMBIO_ESPECIFICO)
         {
             aplicar_cambio_especifico();
             return 0;
         }
 
-        /* if: comprueba id == ID_RADIO_LIMITADO || id == ID_RADIO_ILIMITADO antes de ejecutar esta rama. */
         if (id == ID_RADIO_LIMITADO || id == ID_RADIO_ILIMITADO)
         {
             int nuevo_limitado = (id == ID_RADIO_LIMITADO) ? 1 : 0;
 
-            /* if: comprueba nuevo_limitado != g_modo_stock_limitado antes de ejecutar esta rama. */
             if (nuevo_limitado != g_modo_stock_limitado)
             {
                 int idx = (int)SendMessageA(g_comboMoneda, CB_GETCURSEL, 0, 0);
                 configurar_modo_stock(nuevo_limitado);
                 limpiar_resultado_cambio();
-                /* if: comprueba idx >= 0 && idx < g_monedasCount antes de ejecutar esta rama. */
                 if (idx >= 0 && idx < g_monedasCount)
                     cargar_moneda_seleccionada();
                 else
@@ -1904,7 +1709,6 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
 }
 
 /* WinMain: Funcion auxiliar. Ejecuta su logica, valida parametros de entrada y retorna un estado. */
-/* funcion WinMain: contiene la logica principal de esta operacion. */
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
     WNDCLASSA wc = {0};
@@ -1921,7 +1725,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
 
-    /* if: comprueba !RegisterClassA(&wc) antes de ejecutar esta rama. */
     if (!RegisterClassA(&wc))
         return 1;
 
@@ -1930,14 +1733,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                          WS_OVERLAPPEDWINDOW & ~WS_THICKFRAME & ~WS_MAXIMIZEBOX, CW_USEDEFAULT,
                          CW_USEDEFAULT, 660, 940, NULL, NULL, hInstance, NULL);
 
-    /* if: comprueba hwnd == NULL antes de ejecutar esta rama. */
     if (hwnd == NULL)
         return 1;
 
     ShowWindow(hwnd, nCmdShow);
     UpdateWindow(hwnd);
 
-    /* while: repite el bloque mientras se cumpla GetMessageA(&msg, NULL, 0, 0) > 0. */
     while (GetMessageA(&msg, NULL, 0, 0) > 0)
     {
         TranslateMessage(&msg);
@@ -1948,7 +1749,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 }
 #else
 /* main: Punto de entrada principal. Configura el entorno y lanza la ejecucion. */
-/* funcion main: contiene la logica principal de esta operacion. */
 int main(void)
 {
     return 0;

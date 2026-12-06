@@ -24,20 +24,16 @@
 #include <errno.h>
 #endif
 
-/* funcion trim: contiene la logica principal de esta operacion. */
 static char *trim(char *s)
 {
-    /* if: comprueba s == NULL antes de ejecutar esta rama. */
     if (s == NULL)
         return s;
-    /* while: repite el bloque mientras se cumpla *s && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n'). */
     while (*s && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n'))
         s++;
     size_t len = strlen(s);
     if (len == 0)
         return s;
     char *end = s + len - 1;
-    /* while: repite el bloque mientras se cumpla end >= s && (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n'). */
     while (end >= s && (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n'))
         *end-- = '\0';
     return s;
@@ -414,14 +410,12 @@ static int batch_publish_stage(const char *staging, const char *destination)
 #endif
 }
 
-/* funcion batch_process_file: contiene la logica principal de esta operacion. */
 int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const char *rutaLog)
 {
     FILE *in = NULL;
     FILE *out = NULL;
     char *staging = NULL;
     int ok = 1;
-    /* if: comprueba rutaEntrada == NULL antes de ejecutar esta rama. */
     if (rutaEntrada == NULL)
         return 0;
     if (!batch_safe_output_target(rutaSalida) || !batch_safe_output_target(rutaLog) ||
@@ -433,7 +427,6 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
         return 0;
     }
 
-    /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (rutaLog && !logger_init(rutaLog))
     {
         fprintf(stderr, "No se pudo abrir el archivo de registro.\n");
@@ -441,23 +434,19 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
     }
 
     in = fopen(rutaEntrada, "rb");
-    /* if: comprueba !in antes de ejecutar esta rama. */
     if (!in)
     {
         logger_error("No se pudo abrir entrada %s", rutaEntrada);
-        /* if: comprueba rutaLog antes de ejecutar esta rama. */
         if (rutaLog)
             logger_close();
         return 0;
     }
 
     out = rutaSalida ? batch_open_stage(rutaSalida, &staging) : stdout;
-    /* if: comprueba !out antes de ejecutar esta rama. */
     if (!out)
     {
         logger_error("No se pudo abrir salida %s", rutaSalida);
         fclose(in);
-        /* if: comprueba rutaLog antes de ejecutar esta rama. */
         if (rutaLog)
             logger_close();
         return 0;
@@ -496,16 +485,13 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             size_t min_m = 0, max_m = (size_t)-1;
 
             /* Saltar cabecera si aparece. */
-            /* if: comprueba lineno == 1 antes de ejecutar esta rama. */
             if (lineno == 1)
             {
                 char tmp0[16];
                 strncpy(tmp0, cols[0] ? cols[0] : "", sizeof(tmp0) - 1);
                 tmp0[sizeof(tmp0) - 1] = '\0';
-                /* for: itera segun char *t = tmp0; *t; ++t para recorrer el bloque. */
                 for (char *t = tmp0; *t; ++t)
                     *t = (char)tolower((unsigned char)*t);
-                /* if: comprueba strcmp(tmp0, "mode") == 0 || strcmp(tmp0, "modo") == 0 || strcmp(tmp0... antes de ejecutar esta rama. */
                 if (strcmp(tmp0, "mode") == 0 || strcmp(tmp0, "modo") == 0)
                 {
                     free(linea);
@@ -538,7 +524,6 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             BigInt monto = {0};
             BigIntArray sol = {0};
 
-            /* if: comprueba !bigint_init(&monto, monto_txt) antes de ejecutar esta rama. */
             if (!bigint_init(&monto, monto_txt))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_amount()};
@@ -549,7 +534,6 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
                 continue;
             }
 
-            /* if: comprueba !cargar_denominaciones_moneda(moneda, &denom) antes de ejecutar esta rama. */
             if (!cargar_denominaciones_moneda(moneda, &denom))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_currency_not_found()};
@@ -561,10 +545,8 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             }
 
             int found = 0;
-            /* if: comprueba modo == 'b' || modo == 'c' antes de ejecutar esta rama. */
             if (modo == 'b' || modo == 'c')
             {
-                /* if: comprueba !cargar_stock_moneda(moneda, &stock) antes de ejecutar esta rama. */
                 if (!cargar_stock_moneda(moneda, &stock))
                 {
                     const char *row[] = {"", "", monto_txt, "ERROR", batch_note_stock_not_found()};
@@ -577,10 +559,8 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
                 }
             }
 
-            /* if: comprueba modo == 'a' antes de ejecutar esta rama. */
             if (modo == 'a')
             {
-                /* if: comprueba max_m == (size_t)-1 antes de ejecutar esta rama. */
                 if (max_m == (size_t)-1)
                     found = calcular_cambio_optimo(&monto, &denom, &sol);
                 else
@@ -588,7 +568,6 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
             }
             else
             {
-                /* if: comprueba max_m == (size_t)-1 antes de ejecutar esta rama. */
                 if (max_m == (size_t)-1)
                     found = calcular_cambio_optimo_stock(&monto, &denom, &stock, &sol);
                 else
@@ -596,7 +575,6 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
                                                                    max_m, &sol);
             }
 
-            /* if: comprueba found antes de ejecutar esta rama. */
             if (found)
             {
                 ok = batch_write_solution(out, moneda, monto_txt, &denom, &sol);
@@ -617,15 +595,12 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
         }
     }
 
-    /* if: comprueba in antes de ejecutar esta rama. */
     if (in && fclose(in) != 0)
         ok = 0;
-    /* if: comprueba out && out != stdout antes de ejecutar esta rama. */
     if (out && fflush(out) != 0)
         ok = 0;
     if (out && out != stdout && fclose(out) != 0)
         ok = 0;
-    /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (rutaLog && !logger_close_checked())
         ok = 0;
 
@@ -643,10 +618,8 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
     return ok;
 }
 
-/* funcion batch_process_stream: contiene la logica principal de esta operacion. */
 int batch_process_stream(const char *rutaLog)
 {
-    /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (!batch_safe_output_target(rutaLog))
     {
         fprintf(stderr, "Ruta de registro reservada para datos operativos.\n");
@@ -698,16 +671,13 @@ int batch_process_stream(const char *rutaLog)
         char *monto_txt = cols[2] ? cols[2] : "0";
         size_t min_m = 0, max_m = (size_t)-1;
 
-        /* if: comprueba lineno == 1 antes de ejecutar esta rama. */
         if (lineno == 1)
         {
             char tmp0[16];
             strncpy(tmp0, cols[0] ? cols[0] : "", sizeof(tmp0) - 1);
             tmp0[sizeof(tmp0) - 1] = '\0';
-            /* for: itera segun char *t = tmp0; *t; ++t para recorrer el bloque. */
             for (char *t = tmp0; *t; ++t)
                 *t = (char)tolower((unsigned char)*t);
-            /* if: comprueba strcmp(tmp0, "mode") == 0 || strcmp(tmp0, "modo") == 0 antes de ejecutar esta rama. */
             if (strcmp(tmp0, "mode") == 0 || strcmp(tmp0, "modo") == 0)
             {
                 free(linea);
@@ -740,7 +710,6 @@ int batch_process_stream(const char *rutaLog)
         BigInt monto = {0};
         BigIntArray sol = {0};
 
-        /* if: comprueba !bigint_init(&monto, monto_txt) antes de ejecutar esta rama. */
         if (!bigint_init(&monto, monto_txt))
         {
             const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_amount()};
@@ -751,7 +720,6 @@ int batch_process_stream(const char *rutaLog)
             continue;
         }
 
-        /* if: comprueba !cargar_denominaciones_moneda(moneda, &denom) antes de ejecutar esta rama. */
         if (!cargar_denominaciones_moneda(moneda, &denom))
         {
             const char *row[] = {"", "", monto_txt, "ERROR", batch_note_currency_not_found()};
@@ -763,10 +731,8 @@ int batch_process_stream(const char *rutaLog)
         }
 
         int found = 0;
-        /* if: comprueba modo == 'b' || modo == 'c' antes de ejecutar esta rama. */
         if (modo == 'b' || modo == 'c')
         {
-            /* if: comprueba !cargar_stock_moneda(moneda, &stock) antes de ejecutar esta rama. */
             if (!cargar_stock_moneda(moneda, &stock))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_stock_not_found()};
@@ -779,10 +745,8 @@ int batch_process_stream(const char *rutaLog)
             }
         }
 
-        /* if: comprueba modo == 'a' antes de ejecutar esta rama. */
         if (modo == 'a')
         {
-            /* if: comprueba max_m == (size_t)-1 antes de ejecutar esta rama. */
             if (max_m == (size_t)-1)
                 found = calcular_cambio_optimo(&monto, &denom, &sol);
             else
@@ -790,7 +754,6 @@ int batch_process_stream(const char *rutaLog)
         }
         else
         {
-            /* if: comprueba max_m == (size_t)-1 antes de ejecutar esta rama. */
             if (max_m == (size_t)-1)
                 found = calcular_cambio_optimo_stock(&monto, &denom, &stock, &sol);
             else
@@ -798,7 +761,6 @@ int batch_process_stream(const char *rutaLog)
                                                                &sol);
         }
 
-        /* if: comprueba found antes de ejecutar esta rama. */
         if (found)
         {
             ok = batch_write_solution(stdout, moneda, monto_txt, &denom, &sol);
@@ -818,7 +780,6 @@ int batch_process_stream(const char *rutaLog)
         free(linea);
     }
 
-    /* if: comprueba rutaLog antes de ejecutar esta rama. */
     if (rutaLog && !logger_close_checked())
         ok = 0;
     if (fflush(stdout) != 0)
