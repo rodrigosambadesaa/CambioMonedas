@@ -148,7 +148,7 @@ def main():
         run(executable, root, "euro", 123, "--short")
         assert stock.read_bytes() == before, "Invalid denomination count changed stock"
         failed = subprocess.run(
-            [str(executable), "euro", "7" * 260], cwd=root, timeout=30,
+            [str(executable), "euro", "7" * 4097], cwd=root, timeout=30,
             capture_output=True,
         )
         assert failed.returncode != 0, "Overlong stock entry should be rejected"
