@@ -575,19 +575,44 @@ cleanup:
 /* Validate the exact arrays already loaded by the caller. This avoids
  * validating a different stock version from the one used by an exporter.
  */
-int validar_vectores_moneda(const BigIntArray *denom, const BigIntArray *stock)
+static int bigint_text_is_canonical(const BigInt *value)
 {
-    if (!denom || !stock || !denom->items || !stock->items || denom->len == 0 ||
-        denom->len != stock->len)
+    if (!value || !value->digits || value->digits[0] == '\0')
+        return 0;
+    if (value->digits[0] == '0' && value->digits[1] != '\0')
+        return 0;
+    for (const char *digit = value->digits; *digit != '\0'; ++digit)
+        if (*digit < '0' || *digit > '9')
+            return 0;
+    return 1;
+}
+
+static int denominations_are_valid(const BigIntArray *denom)
+{
+    if (!denom || !denom->items || denom->len == 0)
         return 0;
 
     for (size_t i = 0; i < denom->len; ++i)
     {
-        if (!denom->items[i].digits || !stock->items[i].digits || bigint_is_zero(&denom->items[i]))
+        if (!bigint_text_is_canonical(&denom->items[i]) ||
+            bigint_is_zero(&denom->items[i]))
             return 0;
         if (i != 0 && bigint_compare(&denom->items[i - 1], &denom->items[i]) <= 0)
             return 0;
     }
+    return 1;
+}
+
+int validar_vectores_moneda(const BigIntArray *denom, const BigIntArray *stock)
+{
+    if (!denominations_are_valid(denom) || !stock || !stock->items ||
+        denom->len != stock->len)
+        return 0;
+
+    for (size_t i = 0; i < stock->len; ++i)
+        if (!bigint_text_is_canonical(&stock->items[i]))
+            return 0;
+
     return 1;
 }
 
