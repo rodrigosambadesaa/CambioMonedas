@@ -29,6 +29,18 @@ PROGVORAZ_LANG=en ./progvoraz
 
 The runtime now accepts English currency aliases such as `dollar`, `pound`, `swiss_franc`, `canadian_dollar`, `australian_dollar`, `chinese_yuan`, and `mexican_peso`, while still preserving the original Spanish names and commands.
 
+## Inventory CLI
+
+- `--summary EUR`: exact denomination, piece-count and cent-value summary.
+- `--history [--tail N]`: latest 100 entries by default; N must be 1–1000.
+- `--snapshot-stock FILE`: atomic backup without overwriting operational files.
+- `--restore-stock FILE`: validates and restores a snapshot under the stock lock.
+- `--specific CURRENCY RECEIVED_CSV RETURNED_CSV`: validates that both amounts are equal.
+  Counts must be nonnegative integers in denomination order.
+  Add `--specific-stock` to commit the inventory change as one transaction.
+
+Read-only and validation operations do not change stock. Errors return 2.
+
 ## Build
 
 ```bash

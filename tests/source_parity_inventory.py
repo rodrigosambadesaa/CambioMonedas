@@ -14,6 +14,7 @@ import math
 # Alternatives are ordered: prefer a separately extracted module over a combined file.
 MODULES = [
     ("main.c", ("main.cpp",), ("ProgVorazCs.Console/Program.cs", "ProgVorazCs.Console/CliHost.cs")),
+    ("inventory_cli.h", ("portable_cli.cpp",), ("ProgVorazCs.Console/CliHost.cs",)),
     ("app_console.c", ("app_console.cpp",), ("ProgVorazCs.Console/app_console.cs",)),
     ("app_console.h", ("app_console.h",), ("ProgVorazCs.Console/app_console.cs",)),
     ("algoritmo_cambio.c", ("algoritmo_cambio.cpp",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
@@ -66,7 +67,7 @@ MODULES = [
 # a C module across implementation files rather than duplicating headers.
 # Each group counts distinct files exactly once, not every fallback candidate.
 GROUPS = [
-    ("Entry point and CLI dispatch", ("main.c",),
+    ("Entry point and CLI dispatch", ("main.c", "inventory_cli.h"),
      ("main.cpp", "portable_cli.cpp", "portable_cli.h"),
      ("ProgVorazCs.Console/Program.cs", "ProgVorazCs.Console/CliHost.cs")),
     ("Currency repository and inventory", ("moneda_gestion.c", "moneda_gestion.h", "stock_text_reader.h"),

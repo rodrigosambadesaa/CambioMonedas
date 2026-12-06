@@ -46,12 +46,20 @@ Funciones expuestas por el modulo:
 - cargar_stock_moneda(nombreMoneda, &resultado)
 - actualizar_stock_moneda(nombreMoneda, stock)
 
-La persistencia de stock mantiene el enfoque sin archivos temporales:
+Las operaciones transaccionales de inventario adquieren el bloqueo de stock,
+validan las cantidades y publican el nuevo archivo mediante reemplazo atomico.
 
-1. Abre stock.txt en modo lectura/escritura (r+).
-2. Carga lineas en memoria.
-3. Reemplaza la seccion de la moneda objetivo.
-4. Reescribe el mismo archivo y trunca el remanente.
+## CLI de inventario
+
+- `--summary EUR`: resumen exacto de denominaciones, piezas y valor en centimos.
+- `--history [--tail N]`: ultimas 100 entradas por defecto; N entre 1 y 1000.
+- `--snapshot-stock FILE`: copia atomica del stock sin sobrescribir archivos operativos.
+- `--restore-stock FILE`: valida y restaura la copia bajo bloqueo.
+- `--specific CURRENCY RECEIVED_CSV RETURNED_CSV`: comprueba que ambos importes coinciden.
+  Las cantidades deben ser enteros no negativos en el orden de las denominaciones.
+  Con `--specific-stock` se actualiza el inventario en una sola transaccion.
+
+Las operaciones de lectura o validacion no modifican el stock. Un error devuelve 2.
 
 ## Requisitos
 
