@@ -1,5 +1,6 @@
 #include "algoritmo_cambio.h"
 #include "change_small.h"
+#include "change_dp.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -11,424 +12,12 @@
 #define DP_SIN_SOLUCION 0
 #define DP_OK 1
 
-static int calcular_dp_ilimitado(const BigInt *monto, const BigIntArray *denom,
-                                 BigIntArray *solucion)
+static int calcular_dp_minimo(const BigInt *monto, const BigIntArray *denom,
+                              const BigIntArray *stock, size_t max_monedas, int cercano,
+                              BigInt *cubierto, BigIntArray *solucion)
 {
-    const size_t inf = ((size_t)-1) / 4;
-    size_t amount;
-    size_t *valores = NULL;
-    size_t *dp = NULL;
-    size_t *previo = NULL;
-    size_t *moneda = NULL;
-    size_t *cantidades = NULL;
-    size_t i;
-    int resultado = DP_NO_APLICA;
-
-    const size_t max_dp_amount =
-        (denom != NULL && denom->len <= 8) ? DP_MONTO_MAX_SMALL_ALPHABET : DP_MONTO_MAX;
-    if (!change_to_size(monto, max_dp_amount, &amount, 0))
-        return DP_NO_APLICA;
-
-    valores = (size_t *)calloc(denom->len, sizeof(size_t));
-    dp = (size_t *)malloc((amount + 1) * sizeof(size_t));
-    previo = (size_t *)malloc((amount + 1) * sizeof(size_t));
-    moneda = (size_t *)malloc((amount + 1) * sizeof(size_t));
-    cantidades = (size_t *)calloc(denom->len, sizeof(size_t));
-
-    if (valores == NULL || dp == NULL || previo == NULL || moneda == NULL || cantidades == NULL)
-        goto cleanup;
-
-    for (i = 0; i < denom->len; i++)
-    {
-        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1))
-            goto cleanup;
-    }
-
-    for (i = 0; i <= amount; i++)
-    {
-        dp[i] = inf;
-        previo[i] = 0;
-        moneda[i] = denom->len;
-    }
-
-    dp[0] = 0;
-
-    for (i = 1; i <= amount; i++)
-    {
-        size_t j;
-
-        for (j = 0; j < denom->len; j++)
-        {
-            size_t valor = valores[j];
-
-            if (valor == 0 || valor > i || dp[i - valor] == inf)
-                continue;
-
-            if (dp[i - valor] + 1 < dp[i])
-            {
-                dp[i] = dp[i - valor] + 1;
-                previo[i] = i - valor;
-                moneda[i] = j;
-            }
-        }
-    }
-
-    if (dp[amount] == inf)
-    {
-        resultado = DP_SIN_SOLUCION;
-        goto cleanup;
-    }
-
-    for (i = amount; i > 0;)
-    {
-        size_t idx = moneda[i];
-
-        if (idx >= denom->len || previo[i] >= i)
-            goto cleanup;
-
-        cantidades[idx]++;
-        i = previo[i];
-    }
-
-    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
-
-cleanup:
-    free(valores);
-    free(dp);
-    free(previo);
-    free(moneda);
-    free(cantidades);
-    return resultado;
-}
-
-static int calcular_dp_stock(const BigInt *monto, const BigIntArray *denom,
-                             const BigIntArray *stock, BigIntArray *solucion)
-{
-    const size_t inf = ((size_t)-1) / 4;
-    size_t amount;
-    size_t estados;
-    size_t *valores = NULL;
-    size_t *topes = NULL;
-    size_t *prev_dp = NULL;
-    size_t *curr_dp = NULL;
-    size_t *choice = NULL;
-    size_t *cantidades = NULL;
-    size_t *cola_pos = NULL;
-    long long *cola_score = NULL;
-    size_t i;
-    int resultado = DP_NO_APLICA;
-
-    const size_t max_dp_amount =
-        (denom != NULL && denom->len <= 8) ? DP_MONTO_MAX_SMALL_ALPHABET : DP_MONTO_MAX;
-    if (!change_to_size(monto, max_dp_amount, &amount, 0))
-        return DP_NO_APLICA;
-
-    if (denom->len > ((size_t)-1) / (amount + 1))
-        return DP_NO_APLICA;
-
-    estados = denom->len * (amount + 1);
-    valores = (size_t *)calloc(denom->len, sizeof(size_t));
-    topes = (size_t *)calloc(denom->len, sizeof(size_t));
-    prev_dp = (size_t *)malloc((amount + 1) * sizeof(size_t));
-    curr_dp = (size_t *)malloc((amount + 1) * sizeof(size_t));
-    choice = (size_t *)calloc(estados, sizeof(size_t));
-    cantidades = (size_t *)calloc(denom->len, sizeof(size_t));
-    cola_pos = (size_t *)malloc((amount + 1) * sizeof(size_t));
-    cola_score = (long long *)malloc((amount + 1) * sizeof(long long));
-
-    if (valores == NULL || topes == NULL || prev_dp == NULL || curr_dp == NULL || choice == NULL ||
-        cantidades == NULL || cola_pos == NULL || cola_score == NULL)
-        goto cleanup;
-
-    for (i = 0; i < denom->len; i++)
-    {
-        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1) ||
-            !change_to_size(&stock->items[i], amount, &topes[i], 1))
-        {
-            goto cleanup;
-        }
-    }
-
-    for (i = 0; i <= amount; i++)
-        prev_dp[i] = inf;
-    prev_dp[0] = 0;
-
-    for (i = 0; i < denom->len; i++)
-    {
-        size_t valor = valores[i];
-        size_t max_usos = 0;
-        size_t v;
-
-        for (v = 0; v <= amount; v++)
-            curr_dp[v] = inf;
-
-        if (valor > 0 && valor <= amount)
-        {
-            max_usos = amount / valor;
-            if (topes[i] < max_usos)
-                max_usos = topes[i];
-        }
-
-        if (max_usos == 0)
-        {
-            for (v = 0; v <= amount; v++)
-                curr_dp[v] = prev_dp[v];
-        }
-        else
-        {
-            size_t residuo;
-
-            /* Cola monotona por residuo: evita iterar una vez por cada unidad de stock. */
-            for (residuo = 0; residuo < valor && residuo <= amount; residuo++)
-            {
-                size_t cabeza = 0;
-                size_t cola = 0;
-                size_t m = 0;
-
-                for (v = residuo; v <= amount; v += valor, m++)
-                {
-                    if (prev_dp[v] != inf)
-                    {
-                        long long score = (long long)prev_dp[v] - (long long)m;
-
-                        while (cola > cabeza && cola_score[cola - 1] >= score)
-                            cola--;
-
-                        cola_pos[cola] = m;
-                        cola_score[cola] = score;
-                        cola++;
-                    }
-
-                    while (cola > cabeza && cola_pos[cabeza] + max_usos < m)
-                        cabeza++;
-
-                    if (cola > cabeza)
-                    {
-                        size_t usos = m - cola_pos[cabeza];
-                        size_t candidato = (size_t)(cola_score[cabeza] + (long long)m);
-
-                        curr_dp[v] = candidato;
-                        choice[i * (amount + 1) + v] = usos;
-                    }
-                }
-            }
-        }
-
-        {
-            size_t *tmp = prev_dp;
-            prev_dp = curr_dp;
-            curr_dp = tmp;
-        }
-    }
-
-    if (prev_dp[amount] == inf)
-    {
-        resultado = DP_SIN_SOLUCION;
-        goto cleanup;
-    }
-
-    /*
-     * The DP choice table has a fixed row stride of original_amount + 1.
-     * Reconstruction changes the remaining amount, not the table stride.
-     */
-    {
-        const size_t stride = amount + 1;
-        size_t remaining = amount;
-
-        for (i = denom->len; i > 0; i--)
-        {
-            size_t idx = i - 1;
-            size_t uses = choice[idx * stride + remaining];
-
-            /* Reject corrupt predecessors rather than underflowing remaining. */
-            if ((valores[idx] == 0 && uses != 0) ||
-                (valores[idx] != 0 && uses > remaining / valores[idx]))
-                goto cleanup;
-
-            cantidades[idx] = uses;
-            remaining -= uses * valores[idx];
-        }
-
-        if (remaining != 0)
-            goto cleanup;
-    }
-
-    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
-
-cleanup:
-    free(valores);
-    free(topes);
-    free(prev_dp);
-    free(curr_dp);
-    free(choice);
-    free(cantidades);
-    free(cola_pos);
-    free(cola_score);
-    return resultado;
-}
-
-static int calcular_dp_ilimitado_rango(const BigInt *monto, const BigIntArray *denom,
-                                       size_t min_monedas, size_t max_monedas,
-                                       BigIntArray *solucion)
-{
-    size_t amount;
-    size_t stride;
-    size_t estados;
-    size_t *valores = NULL;
-    size_t *cantidades = NULL;
-    unsigned char *alcanzable = NULL;
-    size_t *prev_monto = NULL;
-    size_t *moneda = NULL;
-    size_t min_valor = (size_t)-1;
-    size_t i;
-    size_t k;
-    size_t objetivo_k = (size_t)-1;
-    int resultado = DP_NO_APLICA;
-
-    if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
-        return DP_NO_APLICA;
-
-    valores = (size_t *)calloc(denom->len, sizeof(size_t));
-    cantidades = (size_t *)calloc(denom->len, sizeof(size_t));
-    if (valores == NULL || cantidades == NULL)
-        goto cleanup;
-
-    for (i = 0; i < denom->len; i++)
-    {
-        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1))
-            goto cleanup;
-
-        if (valores[i] > 0 && valores[i] < min_valor)
-            min_valor = valores[i];
-    }
-
-    if (amount == 0)
-    {
-        if (min_monedas == 0)
-        {
-            resultado =
-                change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
-        }
-        else
-        {
-            resultado = DP_SIN_SOLUCION;
-        }
-        goto cleanup;
-    }
-
-    if (min_valor == (size_t)-1)
-    {
-        resultado = DP_SIN_SOLUCION;
-        goto cleanup;
-    }
-
-    {
-        size_t tope_natural = amount / min_valor;
-        if (max_monedas > tope_natural)
-            max_monedas = tope_natural;
-    }
-
-    if (min_monedas > max_monedas)
-    {
-        resultado = DP_SIN_SOLUCION;
-        goto cleanup;
-    }
-
-    if (max_monedas > ((size_t)-1) / (amount + 1) - 1)
-        goto cleanup;
-
-    stride = amount + 1;
-    estados = (max_monedas + 1) * stride;
-    if (estados > SIZE_MAX / sizeof(size_t))
-        goto cleanup;
-
-    alcanzable = (unsigned char *)calloc(estados, sizeof(unsigned char));
-    prev_monto = (size_t *)malloc(estados * sizeof(size_t));
-    moneda = (size_t *)malloc(estados * sizeof(size_t));
-    if (alcanzable == NULL || prev_monto == NULL || moneda == NULL)
-        goto cleanup;
-
-    for (i = 0; i < estados; i++)
-    {
-        prev_monto[i] = 0;
-        moneda[i] = denom->len;
-    }
-
-    alcanzable[0] = 1;
-    for (k = 1; k <= max_monedas; k++)
-    {
-        size_t monto_k;
-
-        for (monto_k = 0; monto_k <= amount; monto_k++)
-        {
-            size_t j;
-            size_t idx = k * stride + monto_k;
-
-            for (j = 0; j < denom->len; j++)
-            {
-                size_t valor = valores[j];
-                size_t idx_prev;
-
-                if (valor == 0 || valor > monto_k)
-                    continue;
-
-                idx_prev = (k - 1) * stride + (monto_k - valor);
-                if (!alcanzable[idx_prev])
-                    continue;
-
-                alcanzable[idx] = 1;
-                prev_monto[idx] = monto_k - valor;
-                moneda[idx] = j;
-                break;
-            }
-        }
-    }
-
-    for (k = min_monedas; k <= max_monedas; k++)
-    {
-        if (alcanzable[k * stride + amount])
-        {
-            objetivo_k = k;
-            break;
-        }
-    }
-
-    if (objetivo_k == (size_t)-1)
-    {
-        resultado = DP_SIN_SOLUCION;
-        goto cleanup;
-    }
-
-    {
-        size_t monto_actual = amount;
-        size_t k_actual = objetivo_k;
-
-        while (k_actual > 0)
-        {
-            size_t idx = k_actual * stride + monto_actual;
-            size_t j = moneda[idx];
-
-            if (j >= denom->len || prev_monto[idx] > monto_actual)
-                goto cleanup;
-
-            cantidades[j]++;
-            monto_actual = prev_monto[idx];
-            k_actual--;
-        }
-
-        if (monto_actual != 0)
-            goto cleanup;
-    }
-
-    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
-
-cleanup:
-    free(valores);
-    free(cantidades);
-    free(alcanzable);
-    free(prev_monto);
-    free(moneda);
-    return resultado;
+    const size_t limit = denom && denom->len <= 8 ? DP_MONTO_MAX_SMALL_ALPHABET : DP_MONTO_MAX;
+    return change_dp_plan(monto, denom, stock, limit, max_monedas, cercano, cubierto, solucion);
 }
 
 typedef struct
@@ -463,223 +52,6 @@ static int push_item_stock(DPItemStock **items, size_t *len, size_t *cap, size_t
     (*items)[*len].valor = valor;
     (*len)++;
     return 1;
-}
-
-static int calcular_dp_stock_rango(const BigInt *monto, const BigIntArray *denom,
-                                   const BigIntArray *stock, size_t min_monedas, size_t max_monedas,
-                                   BigIntArray *solucion)
-{
-    size_t amount;
-    size_t stride;
-    size_t estados;
-    size_t *valores = NULL;
-    size_t *topes = NULL;
-    size_t *cantidades = NULL;
-    unsigned char *alcanzable = NULL;
-    size_t *prev_k = NULL;
-    size_t *prev_monto = NULL;
-    size_t *item_usado = NULL;
-    DPItemStock *items = NULL;
-    size_t items_len = 0;
-    size_t items_cap = 0;
-    size_t i;
-    size_t objetivo_k = (size_t)-1;
-    size_t tope_monedas = 0;
-    const size_t invalid = (size_t)-1;
-    int resultado = DP_NO_APLICA;
-
-    if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
-        return DP_NO_APLICA;
-
-    valores = (size_t *)calloc(denom->len, sizeof(size_t));
-    topes = (size_t *)calloc(denom->len, sizeof(size_t));
-    cantidades = (size_t *)calloc(denom->len, sizeof(size_t));
-    if (valores == NULL || topes == NULL || cantidades == NULL)
-        goto cleanup;
-
-    for (i = 0; i < denom->len; i++)
-    {
-        size_t cap_uso;
-
-        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1) ||
-            !change_to_size(&stock->items[i], amount, &topes[i], 1))
-        {
-            goto cleanup;
-        }
-
-        if (valores[i] == 0)
-            continue;
-
-        cap_uso = topes[i];
-        if (valores[i] > 0)
-        {
-            size_t cap_por_monto = amount / valores[i];
-            if (cap_por_monto < cap_uso)
-                cap_uso = cap_por_monto;
-        }
-
-        tope_monedas += cap_uso;
-    }
-
-    if (amount == 0)
-    {
-        if (min_monedas == 0)
-        {
-            resultado =
-                change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
-        }
-        else
-        {
-            resultado = DP_SIN_SOLUCION;
-        }
-        goto cleanup;
-    }
-
-    if (max_monedas > tope_monedas)
-        max_monedas = tope_monedas;
-
-    if (min_monedas > max_monedas)
-    {
-        resultado = DP_SIN_SOLUCION;
-        goto cleanup;
-    }
-
-    for (i = 0; i < denom->len; i++)
-    {
-        size_t cap_uso;
-        size_t chunk = 1;
-
-        if (valores[i] == 0)
-            continue;
-
-        cap_uso = topes[i];
-        {
-            size_t cap_por_monto = amount / valores[i];
-            if (cap_por_monto < cap_uso)
-                cap_uso = cap_por_monto;
-        }
-        if (cap_uso > max_monedas)
-            cap_uso = max_monedas;
-
-        while (cap_uso > 0)
-        {
-            size_t take = (chunk < cap_uso) ? chunk : cap_uso;
-            size_t valor_item = take * valores[i];
-
-            if (!push_item_stock(&items, &items_len, &items_cap, i, take, valor_item))
-                goto cleanup;
-
-            cap_uso -= take;
-            if (chunk <= ((size_t)-1) / 2)
-                chunk *= 2;
-            else
-                chunk = cap_uso;
-        }
-    }
-
-    if (max_monedas > ((size_t)-1) / (amount + 1) - 1)
-        goto cleanup;
-
-    stride = amount + 1;
-    estados = (max_monedas + 1) * stride;
-    if (estados > SIZE_MAX / sizeof(size_t))
-        goto cleanup;
-
-    alcanzable = (unsigned char *)calloc(estados, sizeof(unsigned char));
-    prev_k = (size_t *)malloc(estados * sizeof(size_t));
-    prev_monto = (size_t *)malloc(estados * sizeof(size_t));
-    item_usado = (size_t *)malloc(estados * sizeof(size_t));
-    if (alcanzable == NULL || prev_k == NULL || prev_monto == NULL || item_usado == NULL)
-        goto cleanup;
-
-    for (i = 0; i < estados; i++)
-    {
-        prev_k[i] = invalid;
-        prev_monto[i] = 0;
-        item_usado[i] = invalid;
-    }
-
-    alcanzable[0] = 1;
-    for (i = 0; i < items_len; i++)
-    {
-        size_t k;
-        size_t valor_item = items[i].valor;
-        size_t monedas_item = items[i].monedas;
-
-        for (k = max_monedas + 1; k > monedas_item;)
-        {
-            size_t kk = k - 1;
-            size_t m;
-
-            for (m = amount + 1; m > valor_item;)
-            {
-                size_t mm = m - 1;
-                size_t idx = kk * stride + mm;
-                size_t idx_prev = (kk - monedas_item) * stride + (mm - valor_item);
-
-                if (!alcanzable[idx] && alcanzable[idx_prev])
-                {
-                    alcanzable[idx] = 1;
-                    prev_k[idx] = kk - monedas_item;
-                    prev_monto[idx] = mm - valor_item;
-                    item_usado[idx] = i;
-                }
-
-                m--;
-            }
-
-            k--;
-        }
-    }
-
-    for (i = min_monedas; i <= max_monedas; i++)
-    {
-        if (alcanzable[i * stride + amount])
-        {
-            objetivo_k = i;
-            break;
-        }
-    }
-
-    if (objetivo_k == (size_t)-1)
-    {
-        resultado = DP_SIN_SOLUCION;
-        goto cleanup;
-    }
-
-    {
-        size_t k_actual = objetivo_k;
-        size_t monto_actual = amount;
-
-        while (k_actual > 0)
-        {
-            size_t idx = k_actual * stride + monto_actual;
-            size_t idx_item = item_usado[idx];
-
-            if (idx_item == invalid || idx_item >= items_len)
-                goto cleanup;
-
-            cantidades[items[idx_item].idx_denom] += items[idx_item].monedas;
-            monto_actual = prev_monto[idx];
-            k_actual = prev_k[idx];
-        }
-
-        if (monto_actual != 0)
-            goto cleanup;
-    }
-
-    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
-
-cleanup:
-    free(valores);
-    free(topes);
-    free(cantidades);
-    free(alcanzable);
-    free(prev_k);
-    free(prev_monto);
-    free(item_usado);
-    free(items);
-    return resultado;
 }
 
 /* Maximum-piece DP for an unlimited nearest-change request with a lower
@@ -762,9 +134,9 @@ cleanup:
     return resultado;
 }
 
-static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigIntArray *denom,
-                                               size_t min_monedas, size_t max_monedas,
-                                               size_t *monto_cubierto, BigIntArray *solucion)
+static int calcular_dp_ilimitado_rango(const BigInt *monto, const BigIntArray *denom,
+                                       size_t min_monedas, size_t max_monedas, int cercano,
+                                       size_t *monto_cubierto, BigIntArray *solucion)
 {
     size_t amount;
     size_t stride;
@@ -784,7 +156,7 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
     if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
         return DP_NO_APLICA;
 
-    if (monto_cubierto == NULL)
+    if (cercano && monto_cubierto == NULL)
         return DP_NO_APLICA;
 
     valores = (size_t *)calloc(denom->len, sizeof(size_t));
@@ -803,9 +175,10 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
 
     if (amount == 0)
     {
-        if (min_monedas == 0)
+        if (min_monedas == 0 && !cercano)
         {
-            *monto_cubierto = 0;
+            if (monto_cubierto)
+                *monto_cubierto = 0;
             resultado =
                 change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
         }
@@ -904,14 +277,14 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
             if (encontrado)
                 break;
 
-            if (monto_busqueda == 0)
+            if (!cercano || monto_busqueda == 0)
                 break;
 
             monto_busqueda--;
         }
     }
 
-    if (objetivo_k == (size_t)-1 || objetivo_monto == (size_t)-1 || objetivo_monto == 0)
+    if (objetivo_k == (size_t)-1 || objetivo_monto == (size_t)-1 || (cercano && objetivo_monto == 0))
     {
         resultado = DP_SIN_SOLUCION;
         goto cleanup;
@@ -938,7 +311,8 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
             goto cleanup;
     }
 
-    *monto_cubierto = objetivo_monto;
+    if (monto_cubierto)
+        *monto_cubierto = objetivo_monto;
     resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
@@ -1083,10 +457,10 @@ cleanup:
     return resultado;
 }
 
-static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArray *denom,
-                                           const BigIntArray *stock, size_t min_monedas,
-                                           size_t max_monedas, size_t *monto_cubierto,
-                                           BigIntArray *solucion)
+static int calcular_dp_stock_rango(const BigInt *monto, const BigIntArray *denom,
+                                   const BigIntArray *stock, size_t min_monedas,
+                                   size_t max_monedas, int cercano, size_t *monto_cubierto,
+                                   BigIntArray *solucion)
 {
     size_t amount;
     size_t stride;
@@ -1111,7 +485,7 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
     if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
         return DP_NO_APLICA;
 
-    if (monto_cubierto == NULL)
+    if (cercano && monto_cubierto == NULL)
         return DP_NO_APLICA;
 
     valores = (size_t *)calloc(denom->len, sizeof(size_t));
@@ -1140,14 +514,15 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
                 cap_uso = cap_por_monto;
         }
 
-        tope_monedas += cap_uso;
+        tope_monedas += cap_uso < amount - tope_monedas ? cap_uso : amount - tope_monedas;
     }
 
     if (amount == 0)
     {
-        if (min_monedas == 0)
+        if (min_monedas == 0 && !cercano)
         {
-            *monto_cubierto = 0;
+            if (monto_cubierto)
+                *monto_cubierto = 0;
             resultado =
                 change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
         }
@@ -1275,14 +650,14 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
             if (encontrado)
                 break;
 
-            if (monto_busqueda == 0)
+            if (!cercano || monto_busqueda == 0)
                 break;
 
             monto_busqueda--;
         }
     }
 
-    if (objetivo_k == (size_t)-1 || objetivo_monto == (size_t)-1 || objetivo_monto == 0)
+    if (objetivo_k == (size_t)-1 || objetivo_monto == (size_t)-1 || (cercano && objetivo_monto == 0))
     {
         resultado = DP_SIN_SOLUCION;
         goto cleanup;
@@ -1309,7 +684,8 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
             goto cleanup;
     }
 
-    *monto_cubierto = objetivo_monto;
+    if (monto_cubierto)
+        *monto_cubierto = objetivo_monto;
     resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
@@ -2001,7 +1377,7 @@ int calcular_cambio_optimo(const BigInt *monto, const BigIntArray *denominacione
     if (denominaciones->len == 1)
         return change_single_denomination(monto, denominaciones, NULL, 0, SIZE_MAX, 0, NULL, solucion);
 
-    dp = calcular_dp_ilimitado(monto, denominaciones, solucion);
+    dp = calcular_dp_minimo(monto, denominaciones, NULL, SIZE_MAX, 0, NULL, solucion);
     if (dp != DP_NO_APLICA)
         return dp == DP_OK;
 
@@ -2063,7 +1439,7 @@ int calcular_cambio_optimo_stock(const BigInt *monto, const BigIntArray *denomin
     if (denominaciones->len == 1)
         return change_single_denomination(monto, denominaciones, stock, 0, SIZE_MAX, 0, NULL, solucion);
 
-    dp = calcular_dp_stock(monto, denominaciones, stock, solucion);
+    dp = calcular_dp_minimo(monto, denominaciones, stock, SIZE_MAX, 0, NULL, solucion);
     if (dp != DP_NO_APLICA)
         return dp == DP_OK;
 
@@ -2154,7 +1530,10 @@ int calcular_cambio_optimo_con_rango(const BigInt *monto, const BigIntArray *den
         return change_single_denomination(monto, denominaciones, NULL, min_monedas,
                                            max_monedas, 0, NULL, solucion);
 
-    dp = calcular_dp_ilimitado_rango(monto, denominaciones, min_monedas, max_monedas, solucion);
+    dp = min_monedas == 0
+             ? calcular_dp_minimo(monto, denominaciones, NULL, max_monedas, 0, NULL, solucion)
+             : calcular_dp_ilimitado_rango(monto, denominaciones, min_monedas, max_monedas, 0,
+                                           NULL, solucion);
     if (dp != DP_NO_APLICA)
         return dp == DP_OK;
 
@@ -2232,7 +1611,10 @@ int calcular_cambio_optimo_stock_con_rango(const BigInt *monto, const BigIntArra
         return change_single_denomination(monto, denominaciones, stock, min_monedas,
                                            max_monedas, 0, NULL, solucion);
 
-    dp = calcular_dp_stock_rango(monto, denominaciones, stock, min_monedas, max_monedas, solucion);
+    dp = min_monedas == 0
+             ? calcular_dp_minimo(monto, denominaciones, stock, max_monedas, 0, NULL, solucion)
+             : calcular_dp_stock_rango(monto, denominaciones, stock, min_monedas, max_monedas, 0,
+                                       NULL, solucion);
     if (dp != DP_NO_APLICA)
         return dp == DP_OK;
 
@@ -2274,11 +1656,6 @@ int calcular_cambio_optimo_stock_con_rango(const BigInt *monto, const BigIntArra
     return 0;
 }
 
-/*
- * One-denomination nearest change is solvable exactly with arbitrary-size
- * integers. This route prevents the large-amount fallback from ignoring
- * min/max coin limits or rejecting legitimate partial coverage.
- */
 /* A maximum-piece witness certifies coverage, not the minimum feasible
  * number of pieces. Refine at that SAME amount, never reducing coverage.
  * If the unrestricted minimum misses the lower bound, try the exact range
@@ -2310,8 +1687,7 @@ static void refinar_minimo_cercano(const BigIntArray *denom, const BigIntArray *
     BigIntArray plan = {0};
     if (!change_from_size(covered, &amount))
         return;
-    int status = stock ? calcular_dp_stock(&amount, denom, stock, &plan)
-                       : calcular_dp_ilimitado(&amount, denom, &plan);
+    int status = calcular_dp_minimo(&amount, denom, stock, SIZE_MAX, 0, NULL, &plan);
     if (status == DP_OK)
     {
         size_t count = contar_piezas_dp(&plan, covered);
@@ -2329,8 +1705,11 @@ static void refinar_minimo_cercano(const BigIntArray *denom, const BigIntArray *
     if (upper <= budget / (covered + 1) && denom->len <= 32 &&
         (!stock || upper * (covered + 1) <= budget / 8))
     {
-        status = stock ? calcular_dp_stock_rango(&amount, denom, stock, minimum, upper - 1, &plan)
-                       : calcular_dp_ilimitado_rango(&amount, denom, minimum, upper - 1, &plan);
+        status = stock
+                     ? calcular_dp_stock_rango(&amount, denom, stock, minimum, upper - 1, 0,
+                                               NULL, &plan)
+                     : calcular_dp_ilimitado_rango(&amount, denom, minimum, upper - 1, 0,
+                                                   NULL, &plan);
         if (status == DP_OK)
         {
             bigint_array_free(solution);
@@ -2559,6 +1938,14 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto, const BigIntArray *de
         return change_single_denomination(monto, denominaciones, NULL, min_monedas,
                                            max_monedas, 1, monto_cubierto, solucion);
 
+    if (min_monedas == 0)
+    {
+        dp = calcular_dp_minimo(monto, denominaciones, NULL, max_monedas, 1, monto_cubierto,
+                                 solucion);
+        if (dp != DP_NO_APLICA)
+            return dp == DP_OK;
+    }
+
     if (min_monedas > 0 && max_monedas == SIZE_MAX)
     {
         size_t small_amount = 0;
@@ -2604,8 +1991,10 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto, const BigIntArray *de
             return residue;
     }
 
-    dp = calcular_dp_ilimitado_cercano_rango(monto, denominaciones, min_monedas, max_monedas,
-                                             &cubierto_size, solucion);
+    dp = min_monedas == 0
+             ? DP_NO_APLICA
+             : calcular_dp_ilimitado_rango(monto, denominaciones, min_monedas, max_monedas,
+                                       1, &cubierto_size, solucion);
     if (dp != DP_NO_APLICA)
     {
         if (dp != DP_OK)
@@ -2655,6 +2044,14 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto, const BigIntArr
         return change_single_denomination(monto, denominaciones, stock, min_monedas,
                                            max_monedas, 1, monto_cubierto, solucion);
 
+    if (min_monedas == 0)
+    {
+        dp = calcular_dp_minimo(monto, denominaciones, stock, max_monedas, 1, monto_cubierto,
+                                 solucion);
+        if (dp != DP_NO_APLICA)
+            return dp == DP_OK;
+    }
+
     if (denominaciones->len == 2 && min_monedas == 0 && max_monedas == SIZE_MAX)
     {
         size_t small_amount = 0;
@@ -2691,8 +2088,10 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto, const BigIntArr
         }
     }
 
-    dp = calcular_dp_stock_cercano_rango(monto, denominaciones, stock, min_monedas, max_monedas,
-                                         &cubierto_size, solucion);
+    dp = min_monedas == 0
+             ? DP_NO_APLICA
+             : calcular_dp_stock_rango(monto, denominaciones, stock, min_monedas, max_monedas,
+                                       1, &cubierto_size, solucion);
     if (dp != DP_NO_APLICA)
     {
         if (dp != DP_OK)
