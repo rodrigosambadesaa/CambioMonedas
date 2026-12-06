@@ -5,7 +5,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-static ProgVorazLang g_progvoraz_lang = PROGVORAZ_LANG_ES;
+/* Language selection and the borrowed custom-key buffer are safe across threads. */
+#ifdef __cplusplus
+#include <atomic>
+static std::atomic<ProgVorazLang> g_progvoraz_lang{PROGVORAZ_LANG_ES};
+#define LOCALE_THREAD_LOCAL thread_local
+#else
+#include <stdatomic.h>
+static _Atomic(ProgVorazLang) g_progvoraz_lang = PROGVORAZ_LANG_ES;
+#define LOCALE_THREAD_LOCAL _Thread_local
+#endif
 
 static int strings_equal_ignore_case(const char *a, const char *b)
 {
@@ -86,7 +95,8 @@ int progvoraz_locale_set_from_code(const char *code)
 
     if (strings_equal_ignore_case(normalized, "es") ||
         strings_equal_ignore_case(normalized, "spanish") ||
-        strings_equal_ignore_case(normalized, "espanol"))
+        strings_equal_ignore_case(normalized, "espanol") ||
+        strings_equal_ignore_case(normalized, "español"))
     {
         g_progvoraz_lang = PROGVORAZ_LANG_ES;
         return 1;
@@ -117,20 +127,24 @@ const char *progvoraz_tr(const char *es, const char *en)
 
 const char *progvoraz_map_currency_key(const char *input)
 {
-    static char normalized[64];
+    static LOCALE_THREAD_LOCAL char normalized[64];
 
     normalize_token(input, normalized, sizeof(normalized));
     if (normalized[0] == '\0')
         return NULL;
 
-    if (is_token_alias(normalized, "eur", "e", "euro", NULL))
+    if (is_token_alias(normalized, "eur", "e", "euro", "euros"))
         return "euro";
     if (is_token_alias(normalized, "usd", "us", "dolar", "dollar") ||
-        strings_equal_ignore_case(normalized, "us_dollar"))
+        strings_equal_ignore_case(normalized, "us_dollar") ||
+        strings_equal_ignore_case(normalized, "dolares") ||
+        strings_equal_ignore_case(normalized, "dólares") ||
+        strings_equal_ignore_case(normalized, "dólar"))
         return "dolar";
-    if (is_token_alias(normalized, "jpy", "yen", "japanese_yen", NULL))
+    if (is_token_alias(normalized, "jpy", "yen", "japanese_yen", "yenes"))
         return "yen";
-    if (is_token_alias(normalized, "gbp", "libra", "pound", "british_pound"))
+    if (is_token_alias(normalized, "gbp", "libra", "pound", "british_pound") ||
+        strings_equal_ignore_case(normalized, "libras"))
         return "libra";
     if (is_token_alias(normalized, "chf", "franc", "franco_suizo", "swiss_franc"))
         return "franco_suizo";
@@ -210,7 +224,7 @@ int progvoraz_cmd_is_unlimited(const char *text)
 }
 int progvoraz_cmd_is_add(const char *text)
 {
-    return cmd_equals(text, "anadir", "add");
+    return cmd_equals(text, "anadir", "add") || cmd_equals(text, "añadir", "add");
 }
 int progvoraz_cmd_is_remove(const char *text)
 {
@@ -226,7 +240,7 @@ int progvoraz_cmd_is_register(const char *text)
 }
 int progvoraz_cmd_is_specific(const char *text)
 {
-    return cmd_equals(text, "especifico", "specific");
+    return cmd_equals(text, "especifico", "specific") || cmd_equals(text, "específico", "specific");
 }
 int progvoraz_cmd_is_traditional(const char *text)
 {
@@ -234,5 +248,5 @@ int progvoraz_cmd_is_traditional(const char *text)
 }
 int progvoraz_cmd_is_limit(const char *text)
 {
-    return cmd_equals(text, "limite", "limit");
+    return cmd_equals(text, "limite", "limit") || cmd_equals(text, "límite", "limit");
 }
