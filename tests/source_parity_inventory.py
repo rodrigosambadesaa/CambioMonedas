@@ -18,6 +18,8 @@ MODULES = [
     ("app_console.c", ("app_console.cpp",), ("ProgVorazCs.Console/app_console.cs",)),
     ("app_console.h", ("app_console.h",), ("ProgVorazCs.Console/app_console.cs",)),
     ("algoritmo_cambio.c", ("algoritmo_cambio.cpp",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
+    ("change_dp.h", ("change_dp.h",), ("ProgVorazCs.Core/DynamicChangeEngine.cs",)),
+    ("tests/test_change_dp.c", ("tests/test_change_dp.cpp",), ("ProgVorazCs.Tests/DynamicChangeTests.cs",)),
     ("change_small.h", ("change_small.h",), ("ProgVorazCs.Core/SmallChangeEngine.cs",)),
     ("tests/test_change_small.c", ("tests/test_change_small.cpp",), ("ProgVorazCs.Tests/SmallChangeTests.cs",)),
     ("algoritmo_cambio.h", ("algoritmo_cambio.h",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
@@ -87,11 +89,11 @@ GROUPS = [
     ("Exchange rates", ("exchange_api.c", "exchange_api.h"),
      ("exchange_api.cpp", "exchange_api.h"),
      ("ProgVorazCs.Core/ExchangeRates.cs", "ProgVorazCs.Core/ExactExchangeRate.cs")),
-    ("Change computation", ("algoritmo_cambio.c", "algoritmo_cambio.h", "change_preview.h", "change_small.h"),
-     ("algoritmo_cambio.cpp", "algoritmo_cambio.h", "change_preview.h", "change_small.h"),
+    ("Change computation", ("algoritmo_cambio.c", "algoritmo_cambio.h", "change_preview.h", "change_small.h", "change_dp.h"),
+     ("algoritmo_cambio.cpp", "algoritmo_cambio.h", "change_preview.h", "change_small.h", "change_dp.h"),
      ("ProgVorazCs.Core/EnhancedChangeEngine.cs", "ProgVorazCs.Core/ChangeCalculator.cs",
       "ProgVorazCs.Core/ChangePreview.cs", "ProgVorazCs.Core/SpecificExchange.cs",
-      "ProgVorazCs.Core/SmallChangeEngine.cs")),
+      "ProgVorazCs.Core/SmallChangeEngine.cs", "ProgVorazCs.Core/DynamicChangeEngine.cs")),
     ("Native window interface", ("gui_window.c",),
      ("gui_window.cpp",),
      ("ProgVorazCs.Gui/Form1.cs", "ProgVorazCs.Gui/Form1.Designer.cs",
@@ -118,7 +120,7 @@ NATIVE_EXACT = (
     "tests/test_algorithm_boundary_oracle.c", "tests/test_bigint_single_coin.c",
     "progvoraz_locale.c", "tests/test_locale.c", "csv_field_escape.h", "tests/test_csv_io.c",
     "monetary_vector.h", "tests/test_monetary_vector.c", "app_console.h",
-    "change_small.h", "tests/test_change_small.c",
+    "change_small.h", "tests/test_change_small.c", "change_dp.h", "tests/test_change_dp.c",
 )
 
 
