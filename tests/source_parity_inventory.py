@@ -231,6 +231,17 @@ def deviation(reference, candidate, tolerance):
     return f"OUTSIDE ({delta:+,})"
 
 
+def byte_deviation(reference, candidate, tolerance):
+    """Classify physical byte-size drift independently from line-count drift."""
+    if candidate is None:
+        return "MISSING"
+    allowance = max(32, math.ceil(reference[2] * tolerance / 100))
+    delta = candidate[2] - reference[2]
+    if abs(delta) <= allowance:
+        return f"WITHIN ({delta:+,})"
+    return f"OUTSIDE ({delta:+,})"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--c", type=Path, default=Path("."))
@@ -238,13 +249,18 @@ def main():
     parser.add_argument("--csharp", type=Path, required=True)
     parser.add_argument("--cpp-tolerance", type=float, default=15)
     parser.add_argument("--csharp-tolerance", type=float, default=25)
+    parser.add_argument("--cpp-byte-tolerance", type=float, default=25,
+                        help="maximum C++ byte-size drift as a percentage")
+    parser.add_argument("--csharp-byte-tolerance", type=float, default=40,
+                        help="maximum C# byte-size drift as a percentage")
     parser.add_argument("--strict", action="store_true",
                         help="fail if any mapped source is outside the chosen line tolerance")
     parser.add_argument("--require-native-exact", action="store_true",
                         help="fail if deliberately shared native modules differ")
     args = parser.parse_args()
     if not all(math.isfinite(x) and 0 <= x <= 100 for x in
-               (args.cpp_tolerance, args.csharp_tolerance)):
+               (args.cpp_tolerance, args.csharp_tolerance,
+                args.cpp_byte_tolerance, args.csharp_byte_tolerance)):
         parser.error("tolerances must be finite percentages between 0 and 100")
     roots = (args.c, args.cpp, args.csharp)
     print("# Cross-language source inventory\n")
@@ -254,7 +270,9 @@ def main():
     print("Mappings identify related files, not certified equivalents. A shared file can appear in several rows.")
     print("C# uses native BigInteger and collection types; an unmapped custom implementation does not prove a missing capability.")
     print("All tracked C files are inventoried. Generated/binary files have byte counts only; configuration and documentation have ordinary text targets.\n")
-    print(f"Line targets: C++ ±{args.cpp_tolerance:g}%; C# ±{args.csharp_tolerance:g}%; minimum tolerance two lines.")
+    print(f"Line targets: C++ ±{args.cpp_tolerance:g}%; C# ±{args.csharp_tolerance:g}%; "
+          f"byte targets: C++ ±{args.cpp_byte_tolerance:g}%; "
+          f"C# ±{args.csharp_byte_tolerance:g}%; minimum tolerance two lines/32 bytes.")
     print("The statuses are size diagnostics, not semantic test results. Missing and shared mappings remain visible.")
     print("Byte status distinguishes IDENTICAL contents, SAME_SIZE but different contents, and DIFFERENT_SIZE.\n")
     print("| C reference | C++ candidate | C++ size status | C# candidate | C# size status |")
@@ -272,6 +290,7 @@ def main():
         mappings.append((path, cpp, cs))
 
     counts = {"C++": {}, "C#": {}}
+    byte_counts = {"C++": {}, "C#": {}}
     selected = {"C++": set(), "C#": set()}
     native_source_bytes = {}
     for reference, cpp, cs in mappings:
@@ -285,20 +304,32 @@ def main():
                 selected[language].add(measurement[0])
         cpp_status = deviation(c, cpp_measurement, args.cpp_tolerance)
         cs_status = deviation(c, cs_measurement, args.csharp_tolerance)
+        cpp_byte_status = byte_deviation(c, cpp_measurement, args.cpp_byte_tolerance)
+        cs_byte_status = byte_deviation(c, cs_measurement, args.csharp_byte_tolerance)
         for language, status in (("C++", cpp_status), ("C#", cs_status)):
             key = status.split()[0]
             counts[language][key] = counts[language].get(key, 0) + 1
+        for language, status in (("C++", cpp_byte_status), ("C#", cs_byte_status)):
+            key = status.split()[0]
+            byte_counts[language][key] = byte_counts[language].get(key, 0) + 1
         cpp_bytes = byte_relation(args.c, c, args.cpp, cpp_measurement)
         cs_bytes = byte_relation(args.c, c, args.csharp, cs_measurement)
         if Path(reference).suffix in {".c", ".h"}:
             native_source_bytes[cpp_bytes] = native_source_bytes.get(cpp_bytes, 0) + 1
-        print(f"| {cell(c)} | {cell(cpp_measurement, c)} | {cpp_status}; {cpp_bytes} | "
-              f"{cell(cs_measurement, c)} | {cs_status}; {cs_bytes} |")
+        print(f"| {cell(c)} | {cell(cpp_measurement, c)} | "
+              f"{cpp_status}; {cpp_byte_status}; {cpp_bytes} | "
+              f"{cell(cs_measurement, c)} | "
+              f"{cs_status}; {cs_byte_status}; {cs_bytes} |")
 
     print("\n## Size-target summary\n")
     for language, values in counts.items():
-        print(f"- {language}: {values.get('WITHIN', 0)} within target, "
-              f"{values.get('OUTSIDE', 0)} outside target, {values.get('MISSING', 0)} missing.")
+        byte_values = byte_counts[language]
+        print(f"- {language}: {values.get('WITHIN', 0)} within line target, "
+              f"{values.get('OUTSIDE', 0)} outside line target, "
+              f"{values.get('MISSING', 0)} missing; "
+              f"{byte_values.get('WITHIN', 0)} within byte target, "
+              f"{byte_values.get('OUTSIDE', 0)} outside byte target, "
+              f"{byte_values.get('MISSING', 0)} missing.")
 
     print("\n## Native source byte equivalence")
     for status in ("IDENTICAL", "SAME_SIZE", "DIFFERENT_SIZE", "MISSING"):
@@ -377,6 +408,11 @@ def main():
     if args.strict and any(
         values.get("OUTSIDE", 0) or values.get("MISSING", 0)
         for values in counts.values()
+    ):
+        raise SystemExit(1)
+    if args.strict and any(
+        values.get("OUTSIDE", 0) or values.get("MISSING", 0)
+        for values in byte_counts.values()
     ):
         raise SystemExit(1)
 
