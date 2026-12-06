@@ -52,7 +52,7 @@ debug-sanitize: CFLAGS += -g -O1 -fsanitize=address,leak,undefined -fno-omit-fra
 debug-sanitize: LDFLAGS += -fsanitize=address,leak,undefined
 debug-sanitize: $(TARGET)
 
-$(TARGET): $(SRC)
+$(TARGET): $(SRC) $(wildcard *.h)
 	$(CC) $(CFLAGS) $(SRC) -o $(TARGET) $(LDFLAGS)
 
 run: $(TARGET)
@@ -115,7 +115,7 @@ GUI_TARGET := $(GUI_APP).exe
 gui: CFLAGS += -O3 -flto
 gui: $(GUI_TARGET)
 
-$(GUI_TARGET): $(GUI_SRC_WIN)
+$(GUI_TARGET): $(GUI_SRC_WIN) $(wildcard *.h)
 	$(CC) $(CFLAGS) $(GUI_SRC_WIN) -o $(GUI_TARGET) $(LDFLAGS) -mwindows
 
 run-gui: $(GUI_TARGET)
@@ -136,7 +136,7 @@ GUI_TARGET := $(GUI_APP)
 gui: CFLAGS += -O3 -flto
 gui: $(GUI_TARGET)
 
-$(GUI_TARGET): $(GUI_SRC_PORTABLE)
+$(GUI_TARGET): $(GUI_SRC_PORTABLE) $(wildcard *.h)
 	$(CC) $(CFLAGS) $(GUI_SRC_PORTABLE) -o $(GUI_TARGET) $(LDFLAGS)
 
 run-gui: $(GUI_TARGET)

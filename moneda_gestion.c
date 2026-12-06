@@ -27,10 +27,10 @@
 #include <errno.h>
 #endif
 #include "moneda_gestion.h"
+#include "stock_text_reader.h"
 
 #define MAX_TOKEN 256
-#define MAX_DENOMINACIONES 64
-#define MAX_LINEA_STOCK 256
+#define MAX_LINEA_STOCK (STOCK_TEXT_MAX + 3)
 #define MAX_LINEAS_STOCK 512
 
 /* Cooperating C/C++/C# writers lock the same sidecar file, never stock.txt:
@@ -94,23 +94,6 @@ static void release_stock_write_lock(StockWriteLock *lock)
 #endif
 }
 
-/* es_texto_bigint_valido: Funcion auxiliar que verifica si un string es un numero grande valido. */
-static int es_texto_bigint_valido(const char *texto)
-{
-    size_t i;
-
-    if (texto == NULL || *texto == '\0')
-        return 0;
-
-    for (i = 0; texto[i] != '\0'; i++)
-    {
-        if (texto[i] < '0' || texto[i] > '9')
-            return 0;
-    }
-
-    return 1;
-}
-
 /* duplicar_cadena: Asigna memoria y copia el contenido de una cadena en ella. */
 static char *duplicar_cadena(const char *texto)
 {
@@ -143,10 +126,6 @@ static int cargar_datos_moneda(const char *archivo, const char *nombreMoneda,
                                int convertirMenosUnoACero, BigIntArray *resultado)
 {
     FILE *fp;
-    char token[MAX_TOKEN];
-    char valores[MAX_DENOMINACIONES][MAX_TOKEN];
-    size_t cantidad = 0;
-    int enSeccion = 0;
 
     if (archivo == NULL || nombreMoneda == NULL || *nombreMoneda == '\0' || resultado == NULL)
         return 0;
@@ -168,58 +147,9 @@ static int cargar_datos_moneda(const char *archivo, const char *nombreMoneda,
     if (fp == NULL)
         return 0;
 
-    /* Bucle principal: va extrayendo palabras (tokens) limitadas a 255 caracteres separados por espacios o saltos de linea. */
-    while (fscanf(fp, "%255s", token) == 1)
-    {
-        /* Si aun no hemos encontrado la declaracion de la moneda que buscamos... */
-        if (!enSeccion)
-        {
-            if (strcmp(token, nombreMoneda) == 0)
-                enSeccion = 1;
-            continue;
-        }
-
-        if (convertirMenosUnoACero && strcmp(token, "-1") == 0)
-            strcpy(token, "0");
-
-        if (!es_texto_bigint_valido(token))
-            break;
-
-        if (cantidad >= MAX_DENOMINACIONES)
-            break;
-
-        strcpy(valores[cantidad], token);
-        cantidad++;
-    }
-
+    int ok = stock_read_currency(fp, nombreMoneda, convertirMenosUnoACero, resultado);
     fclose(fp);
-
-    if (!enSeccion || cantidad == 0)
-        return 0;
-
-    if (!bigint_array_create(resultado, cantidad))
-        return 0;
-
-    for (size_t i = 0; i < cantidad; i++)
-    {
-        BigInt tmp = {0};
-        /* Intenta inicializar tmp con los digitos guardados en valores[i]. Si falla la reserva dentro de init... */
-        if (!bigint_init(&tmp, valores[i]))
-        {
-            bigint_array_free(resultado);
-            return 0;
-        }
-        /* Asigna la estructura tmp recien creada al indice 'i' del array destino 'resultado'. Si falla... */
-        if (!bigint_array_set(resultado, i, &tmp))
-        {
-            bigint_free(&tmp);
-            bigint_array_free(resultado);
-            return 0;
-        }
-        bigint_free(&tmp);
-    }
-
-    return 1;
+    return ok;
 }
 
 /* cargar_denominaciones_moneda: Wrapper que delega en cargar_datos_moneda apuntando a "monedas.txt". */
@@ -271,20 +201,10 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
     for (i = 0; i < MAX_LINEAS_STOCK; i++)
         lineas[i] = NULL;
 
-    /* Bucle principal de lectura: carga todo el archivo stock.txt en la matriz dinamica 'lineas'. */
-    while (fgets(buffer, sizeof(buffer), archivoLectura) != NULL)
+    int read_status;
+    while ((read_status = stock_read_line(archivoLectura, buffer)) == 1)
     {
-        size_t len = strlen(buffer);
-
-        /* Limita la lectura a MAX_LINEAS_STOCK para evitar buffer overflow en el arreglo 'lineas'. */
         if (totalLineas >= MAX_LINEAS_STOCK)
-        {
-            ok = 0;
-            break;
-        }
-
-        /* Si la linea es demasiado larga, fgets no habra incluido un salto de linea al final (salvo EOF). */
-        if (len > 0 && buffer[len - 1] != '\n' && !feof(archivoLectura))
         {
             ok = 0;
             break;
@@ -300,7 +220,7 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
         totalLineas++;
     }
 
-    if (ferror(archivoLectura))
+    if (read_status < 0 || ferror(archivoLectura))
         ok = 0;
 
     /* Fase de modificación: busca y altera las lineas del stock de la moneda si no hubo errores previos. */
@@ -323,8 +243,17 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
             if (strcmp(comparable, nombreMoneda) != 0)
                 continue;
 
-            /* Verificamos que queden suficientes lineas debajo de la etiqueta para reemplazar todo el stock sin pasarnos. */
-            if (stock->len > totalLineas - (linea + 1))
+            /* Never replace a following currency header or leave surplus quantities. */
+            size_t last = linea + 1;
+            while (last < totalLineas)
+            {
+                strcpy(comparable, lineas[last]);
+                recortar_fin_linea(comparable);
+                if (strcmp(comparable, "-1") != 0 && !stock_text_digits(comparable))
+                    break;
+                ++last;
+            }
+            if (last - (linea + 1) != stock->len)
             {
                 ok = 0;
                 break;
@@ -337,8 +266,8 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
                 char nuevaLinea[MAX_LINEA_STOCK];
 
                 /* Reject truncation of arbitrary-precision stock values. */
-                if (!stock->items[i].digits ||
-                    strlen(stock->items[i].digits) + 2 >= sizeof(nuevaLinea))
+                if (!stock_text_digits(stock->items[i].digits) ||
+                    strlen(stock->items[i].digits) > STOCK_TEXT_MAX)
                 {
                     ok = 0;
                     break;
@@ -480,7 +409,7 @@ int ajustar_stock_moneda_transaccional(const char *nombreMoneda, size_t indice, 
     BigInt nuevo = {0};
     int ok = 0;
 
-    if (!nombreMoneda || !*nombreMoneda || !delta || !es_texto_bigint_valido(delta->digits) ||
+    if (!nombreMoneda || !*nombreMoneda || !delta || !stock_text_digits(delta->digits) ||
         !stock_actualizado)
         return 0;
     if (!acquire_stock_write_lock(&lock))
@@ -532,7 +461,7 @@ static int valor_vector(const BigIntArray *denom, const BigIntArray *counts, Big
     for (size_t i = 0; i < denom->len; ++i)
     {
         BigInt partial = {0}, next = {0};
-        int ok = es_texto_bigint_valido(counts->items[i].digits) &&
+        int ok = stock_text_digits(counts->items[i].digits) &&
                  bigint_multiply(&denom->items[i], &counts->items[i], &partial) &&
                  bigint_add(total, &partial, &next);
         bigint_free(&partial);
@@ -645,7 +574,7 @@ int ajustar_stock_lote_transaccional(const char *nombreMoneda, const BigIntArray
     for (size_t i = 0; i < stock.len; ++i)
     {
         BigInt next = {0};
-        int valid = es_texto_bigint_valido(deltas->items[i].digits) &&
+        int valid = stock_text_digits(deltas->items[i].digits) &&
                     bigint_add(&stock.items[i], &deltas->items[i], &next) &&
                     bigint_array_set(&stock, i, &next);
         bigint_free(&next);
@@ -941,7 +870,8 @@ static int cargar_claves_monedas_archivo(const char *archivo, char claves[][MAX_
                                          size_t max_claves, size_t *cantidad)
 {
     FILE *fp;
-    char token[MAX_TOKEN];
+    char token[STOCK_TEXT_MAX + 1];
+    int status;
 
     if (archivo == NULL || claves == NULL || cantidad == NULL)
         return 0;
@@ -951,12 +881,12 @@ static int cargar_claves_monedas_archivo(const char *archivo, char claves[][MAX_
     if (fp == NULL)
         return 0;
 
-    while (fscanf(fp, "%255s", token) == 1)
+    while ((status = stock_read_token(fp, token)) == 1)
     {
         size_t i;
         int repetida = 0;
 
-        if (strcmp(token, "-1") == 0 || es_texto_bigint_valido(token))
+        if (strcmp(token, "-1") == 0 || stock_text_digits(token))
             continue;
 
         for (i = 0; i < *cantidad; i++)
@@ -976,18 +906,19 @@ static int cargar_claves_monedas_archivo(const char *archivo, char claves[][MAX_
             return 0;
         }
 
-        if (*cantidad >= max_claves)
+        size_t longitud = strlen(token);
+        if (*cantidad >= max_claves || longitud >= MAX_TOKEN)
         {
             fclose(fp);
             return 0;
         }
 
-        snprintf(claves[*cantidad], MAX_TOKEN, "%s", token);
+        memcpy(claves[*cantidad], token, longitud + 1);
         (*cantidad)++;
     }
 
     fclose(fp);
-    return 1;
+    return status == 0;
 }
 
 int exportar_reporte_global(const char *rutaReporte)
