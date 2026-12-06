@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from source_parity_inventory import measure, measure_group, group_cell, deviation
+from source_parity_inventory import (measure, measure_group, group_cell, deviation,
+                                     byte_relation, exact_native_comparison)
 
 
 class InventoryTests(unittest.TestCase):
@@ -22,6 +23,26 @@ class InventoryTests(unittest.TestCase):
             formatted = group_cell((present, missing), 6)
             self.assertIn("50.0%", formatted)
             self.assertIn("missing.c", formatted)
+
+    def test_exact_content_not_just_length(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            c, cpp = root / "c", root / "cpp"
+            c.mkdir()
+            cpp.mkdir()
+            (c / "same.c").write_bytes(b"abc\n")
+            (cpp / "same.cpp").write_bytes(b"abc\n")
+            (c / "size.c").write_bytes(b"abc\n")
+            (cpp / "size.cpp").write_bytes(b"xyz\n")
+            (c / "different.h").write_bytes(b"longer\n")
+            (cpp / "different.h").write_bytes(b"x\n")
+            (c / "missing.h").write_bytes(b"missing\n")
+            paths = ("same.c", "size.c", "different.h", "missing.h")
+            self.assertEqual(dict(exact_native_comparison(c, cpp, paths)), {
+                "same.c": "IDENTICAL", "size.c": "SAME_SIZE",
+                "different.h": "DIFFERENT_SIZE", "missing.h": "MISSING",
+            })
+            self.assertEqual(byte_relation(c, None, cpp, None), "MISSING")
 
     def test_fallback_is_not_an_aggregate(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -19,6 +19,7 @@ MODULES = [
     ("algoritmo_cambio.c", ("algoritmo_cambio.cpp",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
     ("algoritmo_cambio.h", ("algoritmo_cambio.h",), ("ProgVorazCs.Core/EnhancedChangeEngine.cs",)),
     ("bigint.c", ("bigint.cpp",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
+    ("bigint_decimal_impl.h", ("bigint_decimal_impl.h",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
     ("bigint.h", ("bigint.h",), ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
     ("batch_cli.c", ("batch_cli.cpp", "portable_cli.cpp"), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
     ("batch_cli.h", ("batch_cli.h", "portable_cli.h"), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
@@ -26,6 +27,7 @@ MODULES = [
     ("server_http.h", ("server_http.h", "portable_cli.h"), ("ProgVorazCs.Core/LocalHttpServer.cs",)),
     ("http_request_parser.h", ("http_request_parser.h",), ("ProgVorazCs.Core/HttpRequestParser.cs",)),
     ("moneda_gestion.c", ("moneda_gestion.cpp",), ("ProgVorazCs.Core/CurrencyRepository.cs",)),
+    ("stock_text_reader.h", ("stock_text_reader.h",), ("ProgVorazCs.Core/StockTextReader.cs",)),
     ("moneda_gestion.h", ("moneda_gestion.h",), ("ProgVorazCs.Core/CurrencyData.cs",)),
     ("exchange_api.c", ("exchange_api.cpp",), ("ProgVorazCs.Core/ExchangeRates.cs",)),
     ("exchange_api.h", ("exchange_api.h",), ("ProgVorazCs.Core/ExchangeRates.cs",)),
@@ -40,11 +42,17 @@ MODULES = [
     ("vector_dinamico.c", ("vector_dinamico.cpp",), ()),
     ("vector_dinamico.h", ("vector_dinamico.h",), ()),
     ("logger.c", ("logger.cpp",), ("ProgVorazCs.Core/DiagnosticLogger.cs", "ProgVorazCs.Core/BatchCli.cs")),
+    ("logger_escape.h", ("logger_escape.h",), ("ProgVorazCs.Core/DiagnosticLogger.cs",)),
     ("logger.h", ("logger.h",), ("ProgVorazCs.Core/DiagnosticLogger.cs", "ProgVorazCs.Core/BatchCli.cs")),
     ("progvoraz_locale.c", ("progvoraz_locale.cpp",), ("ProgVorazCs.Core/ProgVorazLocale.cs", "ProgVorazCs.Core/TextKey.cs")),
     ("progvoraz_locale.h", ("progvoraz_locale.h",), ("ProgVorazCs.Core/ProgVorazLocale.cs", "ProgVorazCs.Core/TextKey.cs")),
     ("tests/test_algorithm_boundary_oracle.c", ("tests/test_algorithm_boundary_oracle.cpp",),
      ("ProgVorazCs.Tests/AlgorithmBoundaryOracle.cs",)),
+    ("change_preview.h", ("change_preview.h",), ("ProgVorazCs.Core/ChangePreview.cs",)),
+    ("tests/test_stock_precision.c", ("tests/test_stock_precision.cpp",),
+     ("ProgVorazCs.Tests/StockPrecisionTests.cs",)),
+    ("tests/logger_escape_contract.h", ("tests/logger_escape_contract.h",),
+     ("ProgVorazCs.Tests/DiagnosticLoggerTests.cs",)),
     ("tests/test_logger.c", ("tests/test_logger.cpp",), ("ProgVorazCs.Tests/DiagnosticLoggerTests.cs",)),
 ]
 
@@ -56,10 +64,16 @@ GROUPS = [
     ("Entry point and CLI dispatch", ("main.c",),
      ("main.cpp", "portable_cli.cpp", "portable_cli.h"),
      ("ProgVorazCs.Console/Program.cs", "ProgVorazCs.Console/CliHost.cs")),
-    ("Currency repository and inventory", ("moneda_gestion.c", "moneda_gestion.h"),
-     ("moneda_gestion.cpp", "moneda_gestion.h"),
+    ("Currency repository and inventory", ("moneda_gestion.c", "moneda_gestion.h", "stock_text_reader.h"),
+     ("moneda_gestion.cpp", "moneda_gestion.h", "stock_text_reader.h"),
      ("ProgVorazCs.Core/CurrencyRepository.cs", "ProgVorazCs.Core/StockLedger.cs",
-      "ProgVorazCs.Core/CurrencyData.cs")),
+      "ProgVorazCs.Core/CurrencyData.cs", "ProgVorazCs.Core/StockTextReader.cs")),
+    ("Arbitrary precision and array ownership", ("bigint.c", "bigint.h", "bigint_decimal_impl.h"),
+     ("bigint.cpp", "bigint.h", "bigint_decimal_impl.h"),
+     ("ProgVorazCs.Core/BigIntArithmetic.cs",)),
+    ("Diagnostic logging", ("logger.c", "logger.h", "logger_escape.h"),
+     ("logger.cpp", "logger.h", "logger_escape.h"),
+     ("ProgVorazCs.Core/DiagnosticLogger.cs",)),
     ("Exchange rates", ("exchange_api.c", "exchange_api.h"),
      ("exchange_api.cpp", "exchange_api.h"),
      ("ProgVorazCs.Core/ExchangeRates.cs", "ProgVorazCs.Core/ExactExchangeRate.cs")),
@@ -78,6 +92,38 @@ GROUPS = [
      ("server_http.cpp", "server_http.h", "http_request_parser.h"),
      ("ProgVorazCs.Core/LocalHttpServer.cs", "ProgVorazCs.Core/HttpRequestParser.cs")),
 ]
+
+
+# Modules deliberately maintained byte-identically in the native ports.
+# An optional gate is available for matched revisions; normal CI reports
+# drift rather than rejecting a coordinated change while one PR is pending.
+NATIVE_EXACT = (
+    "algoritmo_cambio.h", "bigint_decimal_impl.h", "change_preview.h",
+    "http_request_parser.h", "logger_escape.h", "progvoraz_locale.h",
+    "stock_text_reader.h", "vector_dinamico.c", "vector_dinamico.h",
+    "tests/benchmark_bigint_division.c", "tests/bigint_oracle_cli.c",
+    "tests/logger_escape_contract.h", "tests/test_bigint_allocations.c",
+    "tests/test_stock_precision.c", "tests/test_vector_dinamico.c",
+)
+
+
+def byte_relation(reference_root, reference, candidate_root, candidate):
+    """Distinguish matching byte counts from matching file contents."""
+    if reference is None or candidate is None:
+        return "MISSING"
+    if reference[2] != candidate[2]:
+        return "DIFFERENT_SIZE"
+    if (reference_root / reference[0]).read_bytes() == (candidate_root / candidate[0]).read_bytes():
+        return "IDENTICAL"
+    return "SAME_SIZE"
+
+
+def exact_native_comparison(c_root, cpp_root, paths=NATIVE_EXACT):
+    for name in paths:
+        candidate = counterpart_candidates(name)[0]
+        yield name, byte_relation(c_root, measure(c_root, (name,)),
+                                  cpp_root, measure(cpp_root, candidate))
+
 
 
 def measure_group(root, names):
@@ -170,6 +216,8 @@ def main():
     parser.add_argument("--csharp-tolerance", type=float, default=25)
     parser.add_argument("--strict", action="store_true",
                         help="fail if any mapped source is outside the chosen line tolerance")
+    parser.add_argument("--require-native-exact", action="store_true",
+                        help="fail if deliberately shared native modules differ")
     args = parser.parse_args()
     if not all(math.isfinite(x) and 0 <= x <= 100 for x in
                (args.cpp_tolerance, args.csharp_tolerance)):
@@ -183,7 +231,8 @@ def main():
     print("C# uses native BigInteger and collection types; an unmapped custom implementation does not prove a missing capability.")
     print("All tracked C files are inventoried. Generated/binary files have byte counts only; configuration and documentation have ordinary text targets.\n")
     print(f"Line targets: C++ ±{args.cpp_tolerance:g}%; C# ±{args.csharp_tolerance:g}%; minimum tolerance two lines.")
-    print("The statuses are size diagnostics, not semantic test results. Missing and shared mappings remain visible.\n")
+    print("The statuses are size diagnostics, not semantic test results. Missing and shared mappings remain visible.")
+    print("Byte status distinguishes IDENTICAL contents, SAME_SIZE but different contents, and DIFFERENT_SIZE.\n")
     print("| C reference | C++ candidate | C++ size status | C# candidate | C# size status |")
     print("|---|---|---|---|---|")
     mappings = list(MODULES)
@@ -200,6 +249,7 @@ def main():
 
     counts = {"C++": {}, "C#": {}}
     selected = {"C++": set(), "C#": set()}
+    native_source_bytes = {}
     for reference, cpp, cs in mappings:
         c = measure(args.c, (reference,))
         if c is None:
@@ -214,13 +264,30 @@ def main():
         for language, status in (("C++", cpp_status), ("C#", cs_status)):
             key = status.split()[0]
             counts[language][key] = counts[language].get(key, 0) + 1
-        print(f"| {cell(c)} | {cell(cpp_measurement, c)} | {cpp_status} | "
-              f"{cell(cs_measurement, c)} | {cs_status} |")
+        cpp_bytes = byte_relation(args.c, c, args.cpp, cpp_measurement)
+        cs_bytes = byte_relation(args.c, c, args.csharp, cs_measurement)
+        if Path(reference).suffix in {".c", ".h"}:
+            native_source_bytes[cpp_bytes] = native_source_bytes.get(cpp_bytes, 0) + 1
+        print(f"| {cell(c)} | {cell(cpp_measurement, c)} | {cpp_status}; {cpp_bytes} | "
+              f"{cell(cs_measurement, c)} | {cs_status}; {cs_bytes} |")
 
     print("\n## Size-target summary\n")
     for language, values in counts.items():
         print(f"- {language}: {values.get('WITHIN', 0)} within target, "
               f"{values.get('OUTSIDE', 0)} outside target, {values.get('MISSING', 0)} missing.")
+
+    print("\n## Native source byte equivalence")
+    for status in ("IDENTICAL", "SAME_SIZE", "DIFFERENT_SIZE", "MISSING"):
+        print(f"- {status}: {native_source_bytes.get(status, 0)} C source/header mappings.")
+
+    print("\n## Deliberately shared native source files")
+    print("| C file | C++ byte status |")
+    print("|---|---|")
+    exact_checks = list(exact_native_comparison(args.c, args.cpp))
+    for name, status in exact_checks:
+        print(f"| `{name}` | {status} |")
+    exact_count = sum(status == "IDENTICAL" for _, status in exact_checks)
+    print(f"\n{exact_count}/{len(exact_checks)} deliberately shared files are byte-identical.")
 
     print("\n## Logical module groups (separate from individual-file targets)\n")
     print("Group membership is explicit and can overlap other groups. Do not sum group rows.")
@@ -281,6 +348,8 @@ def main():
         name = path.relative_to(args.csharp).as_posix()
         print(f"- {cell(measure(args.csharp, (name,)))}")
 
+    if args.require_native_exact and exact_count != len(exact_checks):
+        raise SystemExit(1)
     if args.strict and any(
         values.get("OUTSIDE", 0) or values.get("MISSING", 0)
         for values in counts.values()
