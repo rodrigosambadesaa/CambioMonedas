@@ -32,6 +32,9 @@ MODULES = [
     ("exchange_api.c", ("exchange_api.cpp",), ("ProgVorazCs.Core/ExchangeRates.cs",)),
     ("exchange_api.h", ("exchange_api.h",), ("ProgVorazCs.Core/ExchangeRates.cs",)),
     ("csv_io.c", ("csv_io.cpp",), ("ProgVorazCs.Core/CsvIo.cs", "ProgVorazCs.Core/BatchCli.cs")),
+    ("csv_field_escape.h", ("csv_field_escape.h",), ("ProgVorazCs.Core/CsvIo.cs",)),
+    ("tests/test_csv_io.c", ("tests/test_csv_io.cpp",), ("ProgVorazCs.Tests/CsvIoTests.cs",)),
+    ("tests/test_locale.c", ("tests/test_locale.cpp",), ("ProgVorazCs.Tests/LocaleTests.cs",)),
     ("csv_io.h", ("csv_io.h",), ("ProgVorazCs.Core/CsvIo.cs", "ProgVorazCs.Core/BatchCli.cs")),
     ("json_io.c", ("json_io.cpp",), ("ProgVorazCs.Core/JsonIo.cs", "ProgVorazCs.Core/PortableServices.cs")),
     ("json_io.h", ("json_io.h",), ("ProgVorazCs.Core/JsonIo.cs", "ProgVorazCs.Core/PortableServices.cs")),
@@ -107,6 +110,7 @@ NATIVE_EXACT = (
     "tests/logger_escape_contract.h", "tests/test_bigint_allocations.c",
     "tests/test_stock_precision.c", "tests/test_vector_dinamico.c",
     "tests/test_algorithm_boundary_oracle.c", "tests/test_bigint_single_coin.c",
+    "progvoraz_locale.c", "tests/test_locale.c", "csv_field_escape.h", "tests/test_csv_io.c",
 )
 
 

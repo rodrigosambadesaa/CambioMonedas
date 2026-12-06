@@ -70,6 +70,14 @@ jobs:
           trap 'rm -f "$log_file" diagnostic_logger_test' EXIT
           ./diagnostic_logger_test "$log_file"
 
+      - name: Native CSV and currency locale contracts
+        shell: bash
+        run: |
+          gcc -std=c2x -Wall -Wextra -Wpedantic -Werror -I. tests/test_csv_io.c csv_io.c -o csv_contract_test
+          ./csv_contract_test
+          gcc -std=c2x -Wall -Wextra -Wpedantic -Werror -I. tests/test_locale.c progvoraz_locale.c -o locale_contract_test
+          ./locale_contract_test
+
       - name: Offline exchange parser (Linux/macOS)
         if: runner.os != 'Windows'
         run: |
