@@ -1,3 +1,4 @@
+#include "monetary_vector.h"
 /*
  * app_console.c
  *
@@ -295,19 +296,19 @@ static void normalizar_clave(const char *origen, char *destino, size_t tamDestin
 
             if (s == 0xA1 || s == 0x81)
                 reemplazo = 'a';
-            /* if: comprueba s == 0xA9 || s == 0x89 antes de continuar con esta alternativa. */
+
             else if (s == 0xA9 || s == 0x89)
                 reemplazo = 'e';
-            /* if: comprueba s == 0xAD || s == 0x8D antes de continuar con esta alternativa. */
+
             else if (s == 0xAD || s == 0x8D)
                 reemplazo = 'i';
-            /* if: comprueba s == 0xB3 || s == 0x93 antes de continuar con esta alternativa. */
+
             else if (s == 0xB3 || s == 0x93)
                 reemplazo = 'o';
-            /* if: comprueba s == 0xBA || s == 0x9A || s == 0xBC || s == 0x9C antes de continuar con esta alternativa. */
+
             else if (s == 0xBA || s == 0x9A || s == 0xBC || s == 0x9C)
                 reemplazo = 'u';
-            /* if: comprueba s == 0xB1 || s == 0x91 antes de continuar con esta alternativa. */
+
             else if (s == 0xB1 || s == 0x91)
                 reemplazo = 'n';
 
@@ -323,20 +324,20 @@ static void normalizar_clave(const char *origen, char *destino, size_t tamDestin
         // Tabla de normalizacion rapida por bytes sueltos (para CP1252 o restos).
         if (c == 0xE1 || c == 0xC1 || c == 0xA0)
             destino[j++] = 'a';
-        /* if: comprueba c == 0xE9 || c == 0xC9 || c == 0x82 || c == 0x90 antes de continuar con esta alternativa. */
+
         else if (c == 0xE9 || c == 0xC9 || c == 0x82 || c == 0x90)
             destino[j++] = 'e';
-        /* if: comprueba c == 0xED || c == 0xCD || c == 0xA1 || c == 0xD6 antes de continuar con esta alternativa. */
+
         else if (c == 0xED || c == 0xCD || c == 0xA1 || c == 0xD6)
             destino[j++] = 'i';
-        /* if: comprueba c == 0xF3 || c == 0xD3 || c == 0xA2 || c == 0xE0 antes de continuar con esta alternativa. */
+
         else if (c == 0xF3 || c == 0xD3 || c == 0xA2 || c == 0xE0)
             destino[j++] = 'o';
-        /* if: comprueba c == 0xFA || c == 0xDA || c == 0xFC || c == 0xDC || c == 0xA3 || c ==... antes de continuar con esta alternativa. */
+
         else if (c == 0xFA || c == 0xDA || c == 0xFC || c == 0xDC || c == 0xA3 || c == 0x81 ||
                  c == 0x9A)
             destino[j++] = 'u';
-        /* if: comprueba c == 0xF1 || c == 0xD1 || c == 0xA4 || c == 0xA5 antes de continuar con esta alternativa. */
+
         else if (c == 0xF1 || c == 0xD1 || c == 0xA4 || c == 0xA5)
             destino[j++] = 'n';
         else
@@ -875,28 +876,6 @@ static int pedir_indice_denominacion(size_t maximo, size_t *indice)
     return 1;
 }
 
-/* copiar_arreglo_bigint: Clona el vector dinamico subyacente que aloja BigInts. */
-static int copiar_arreglo_bigint(const BigIntArray *origen, BigIntArray *destino)
-{
-    if (origen == NULL || destino == NULL)
-        return 0;
-
-    if (!bigint_array_create(destino, origen->len))
-        return 0;
-
-    for (size_t i = 0; i < origen->len; i++)
-    {
-        /* Trata de inyectar y clonar el elemento 'i' desde el origen al indice equivalente 'i' del destino. */
-        if (!bigint_array_set(destino, i, &origen->items[i]))
-        {
-            bigint_array_free(destino);
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
 /* limpiar_arreglo: Wrapper para destructores de BigInt. */
 void limpiar_arreglo(BigIntArray *arr);
 static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *monedas,
@@ -1058,34 +1037,8 @@ static void mostrar_resumen_moneda(const char *monedaClave, const BigIntArray *m
     {
         BigInt totalPiezas = {0};
         BigInt totalValor = {0};
-        int ok = 1;
-
-        if (!bigint_init(&totalPiezas, "0") || !bigint_init(&totalValor, "0"))
-            ok = 0;
-
-        for (i = 0; ok && i < monedas->len; i++)
-        {
-            BigInt nuevoTotalPiezas = {0};
-            BigInt parcialValor = {0};
-            BigInt nuevoTotalValor = {0};
-
-            if (!bigint_add(&totalPiezas, &stock->items[i], &nuevoTotalPiezas) ||
-                !bigint_multiply(&monedas->items[i], &stock->items[i], &parcialValor) ||
-                !bigint_add(&totalValor, &parcialValor, &nuevoTotalValor))
-            {
-                bigint_free(&nuevoTotalPiezas);
-                bigint_free(&parcialValor);
-                bigint_free(&nuevoTotalValor);
-                ok = 0;
-                break;
-            }
-
-            bigint_free(&totalPiezas);
-            bigint_free(&totalValor);
-            totalPiezas = nuevoTotalPiezas;
-            totalValor = nuevoTotalValor;
-            bigint_free(&parcialValor);
-        }
+        int ok = monetary_piece_count(stock, &totalPiezas) &&
+                 monetary_value(monedas, stock, &totalValor);
 
         if (ok)
         {
@@ -1275,9 +1228,6 @@ static int pedir_restriccion_monedas(size_t *min_monedas, size_t *max_monedas)
     return 1;
 }
 
-static int calcular_total_valor(const BigIntArray *monedas, const BigIntArray *cantidades,
-                                BigInt *total);
-
 static int validar_cambio_especifico_ilimitado(const BigIntArray *monedas,
                                                const BigIntArray *entregadas,
                                                const BigIntArray *devolucion,
@@ -1290,8 +1240,8 @@ static int validar_cambio_especifico_ilimitado(const BigIntArray *monedas,
     if (monedas->len != entregadas->len || monedas->len != devolucion->len)
         return 0;
 
-    if (!calcular_total_valor(monedas, entregadas, totalEntregado) ||
-        !calcular_total_valor(monedas, devolucion, totalDevolucion))
+    if (!monetary_value(monedas, entregadas, totalEntregado) ||
+        !monetary_value(monedas, devolucion, totalDevolucion))
         return 0;
 
     return bigint_compare(totalEntregado, totalDevolucion) == 0;
@@ -1387,114 +1337,6 @@ static int pedir_cantidades_por_denominacion(const BigIntArray *monedas, const c
             free(buffer);
             break;
         }
-    }
-
-    return 1;
-}
-
-/* calcular_total_valor: Multiplica el vector unitario (valores faciales) con el escalar unitario (unidades). Total acumulado. */
-static int calcular_total_valor(const BigIntArray *monedas, const BigIntArray *cantidades,
-                                BigInt *total)
-{
-    BigInt acumulado = {0};
-
-    if (monedas == NULL || cantidades == NULL || total == NULL)
-        return 0;
-    if (monedas->len != cantidades->len)
-        return 0;
-
-    if (!bigint_init(&acumulado, "0"))
-        return 0;
-
-    for (size_t i = 0; i < monedas->len; i++)
-    {
-        BigInt parcial = {0};
-        BigInt nuevoTotal = {0};
-
-        if (bigint_is_zero(&cantidades->items[i]))
-            continue;
-
-        /* Ejecuta calculo del termino (Valor*Cant) en objeto 'parcial'. */
-        if (!bigint_multiply(&monedas->items[i], &cantidades->items[i], &parcial))
-        {
-            bigint_free(&acumulado);
-            return 0;
-        }
-
-        /* Suma el parcial (Ej: $500) a lo que teniamos en total 'acumulado'. */
-        if (!bigint_add(&acumulado, &parcial, &nuevoTotal))
-        {
-            bigint_free(&parcial);
-            bigint_free(&acumulado);
-            return 0;
-        }
-
-        bigint_free(&parcial);
-        bigint_free(&acumulado);
-        acumulado = nuevoTotal;
-    }
-
-    bigint_free(total);
-    *total = acumulado;
-    return 1;
-}
-
-static int aplicar_cambio_especifico_stock(const BigIntArray *monedas,
-                                           const BigIntArray *stockActual,
-                                           const BigIntArray *entregadas,
-                                           const BigIntArray *devolucion, BigIntArray *stockNuevo,
-                                           BigInt *totalEntregado, BigInt *totalDevolucion)
-{
-    if (monedas == NULL || stockActual == NULL || entregadas == NULL || devolucion == NULL ||
-        stockNuevo == NULL || totalEntregado == NULL || totalDevolucion == NULL)
-        return 0;
-
-    if (monedas->len != stockActual->len || monedas->len != entregadas->len ||
-        monedas->len != devolucion->len)
-        return 0;
-
-    if (!calcular_total_valor(monedas, entregadas, totalEntregado) ||
-        !calcular_total_valor(monedas, devolucion, totalDevolucion))
-        return 0;
-
-    if (bigint_compare(totalEntregado, totalDevolucion) != 0)
-        return 0;
-
-    if (!copiar_arreglo_bigint(stockActual, stockNuevo))
-        return 0;
-
-    for (size_t i = 0; i < stockNuevo->len; i++)
-    {
-        BigInt trasEntrada = {0};
-        BigInt trasSalida = {0};
-
-        /* Agrega billetes: StockCajon_i = StockCajon_i + BilletesUsuarioEntrega_i */
-        if (!bigint_add(&stockNuevo->items[i], &entregadas->items[i], &trasEntrada))
-        {
-            limpiar_arreglo(stockNuevo);
-            return 0;
-        }
-
-        /* Remueve billetes: chequear si existe la cantidad fisica en el cajon primero. Stock = StockCajon_i - BilletesNosPiden_i. */
-        if (bigint_compare(&trasEntrada, &devolucion->items[i]) < 0 ||
-            !bigint_subtract(&trasEntrada, &devolucion->items[i], &trasSalida))
-        {
-            bigint_free(&trasEntrada);
-            limpiar_arreglo(stockNuevo);
-            return 0;
-        }
-
-        /* Escribe el resorte final tras entrada y salida al cajon `stockNuevo` en su slot. */
-        if (!bigint_array_set(stockNuevo, i, &trasSalida))
-        {
-            bigint_free(&trasEntrada);
-            bigint_free(&trasSalida);
-            limpiar_arreglo(stockNuevo);
-            return 0;
-        }
-
-        bigint_free(&trasEntrada);
-        bigint_free(&trasSalida);
     }
 
     return 1;
@@ -1890,10 +1732,10 @@ int app_console_run(void)
                         continue;
                     }
 
-                    /* Set de banderillas de orden. */
+                    /* Select the stock adjustment direction. */
                     if (progvoraz_cmd_is_add(accion))
                         esSuma = 1;
-                    /* if: comprueba strcmp(accion, "quitar") == 0 antes de continuar con esta alternativa. */
+
                     else if (progvoraz_cmd_is_remove(accion))
                         esSuma = 0;
                     else
@@ -2178,13 +2020,13 @@ int app_console_run(void)
                         ejecutando = 0;
                         break;
                     }
-                    /* .. */
+
                     if (estadoEntrada == 4)
                     {
                         ejecutando = 0;
                         break;
                     }
-                    /* .. */
+
                     if (estadoEntrada == 3)
                     {
                         opcion = 0;
@@ -2192,7 +2034,7 @@ int app_console_run(void)
                     }
                     if (estadoEntrada == 2)
                         continue;
-                    /* .. */
+
                     if (estadoEntrada == 0)
                     {
                         printf("%s\n", TR("No se pudieron leer cantidades entregadas.",
@@ -2213,27 +2055,27 @@ int app_console_run(void)
                         ejecutando = 0;
                         break;
                     }
-                    /* .. */
+
                     if (estadoDevolucion == 4)
                     {
                         limpiar_arreglo(&entregadas);
                         ejecutando = 0;
                         break;
                     }
-                    /* .. */
+
                     if (estadoDevolucion == 3)
                     {
                         limpiar_arreglo(&entregadas);
                         opcion = 0;
                         break;
                     }
-                    /* .. */
+
                     if (estadoDevolucion == 2)
                     {
                         limpiar_arreglo(&entregadas);
                         continue;
                     }
-                    /* .. */
+
                     if (estadoDevolucion == 0)
                     {
                         printf("%s\n", TR("No se pudieron leer cantidades de cambio solicitado.",
@@ -2242,10 +2084,9 @@ int app_console_run(void)
                         continue;
                     }
 
-                    /* Ejecuta rutina compleja de validacion atomica (Balance total == Balance Devuelto AND StockFisico >= Billetes Devueltos). */
-                    if (!aplicar_cambio_especifico_stock(&monedas, &stock, &entregadas, &devolucion,
-                                                         &stockNuevo, &totalEntregado,
-                                                         &totalDevolucion))
+                    /* Validate value here; only the lock-held transaction checks available stock. */
+                    if (!validar_cambio_especifico_ilimitado(&monedas, &entregadas, &devolucion,
+                                                              &totalEntregado, &totalDevolucion))
                     {
                         printf(
                             "%s\n",
@@ -2259,7 +2100,7 @@ int app_console_run(void)
                         continue;
                     }
 
-                    /* Intenta commitear el cambio al archivo de texto fisico en disco duro. */
+                    /* Publish the exchange atomically using the current persisted inventory. */
                     if (!intercambiar_stock_moneda_transaccional(monedaClave, &entregadas,
                                                                  &devolucion, &stockNuevo))
                     {

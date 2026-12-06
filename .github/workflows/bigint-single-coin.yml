@@ -21,3 +21,12 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:abort_on_error=1 \
           UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
           /tmp/test-bigint-one-coin
+      - name: Check shared monetary vector arithmetic and ownership
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          gcc -std=c2x -O1 -g -Wall -Wextra -Wpedantic -Werror -I. \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            tests/test_monetary_vector.c bigint.c vector_dinamico.c -o /tmp/monetary-vector
+          /tmp/monetary-vector

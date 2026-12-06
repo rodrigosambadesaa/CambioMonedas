@@ -1,3 +1,4 @@
+#include "monetary_vector.h"
 #ifndef _WIN32
 
 #include <ctype.h>
@@ -439,34 +440,8 @@ static void mostrar_resumen_moneda(const char *moneda, const BigIntArray *denom,
     {
         BigInt totalPiezas = {0};
         BigInt totalValor = {0};
-        int ok = 1;
-
-        if (!bigint_init(&totalPiezas, "0") || !bigint_init(&totalValor, "0"))
-            ok = 0;
-
-        for (i = 0; ok && i < denom->len; i++)
-        {
-            BigInt nuevoTotalPiezas = {0};
-            BigInt parcialValor = {0};
-            BigInt nuevoTotalValor = {0};
-
-            if (!bigint_add(&totalPiezas, &stock->items[i], &nuevoTotalPiezas) ||
-                !bigint_multiply(&denom->items[i], &stock->items[i], &parcialValor) ||
-                !bigint_add(&totalValor, &parcialValor, &nuevoTotalValor))
-            {
-                bigint_free(&nuevoTotalPiezas);
-                bigint_free(&parcialValor);
-                bigint_free(&nuevoTotalValor);
-                ok = 0;
-                break;
-            }
-
-            bigint_free(&totalPiezas);
-            bigint_free(&totalValor);
-            totalPiezas = nuevoTotalPiezas;
-            totalValor = nuevoTotalValor;
-            bigint_free(&parcialValor);
-        }
+        int ok = monetary_piece_count(stock, &totalPiezas) &&
+                 monetary_value(denom, stock, &totalValor);
 
         if (ok)
         {
@@ -614,46 +589,6 @@ static int pedir_cantidades_por_denominacion(const BigIntArray *denom, const cha
     return 1;
 }
 
-/* calcular_total_valor: Ejecuta logica del algoritmo o calculos matematicos y de stock. */
-static int calcular_total_valor(const BigIntArray *denom, const BigIntArray *cantidades,
-                                BigInt *total)
-{
-    BigInt acumulado = {0};
-
-    if (denom == NULL || cantidades == NULL || total == NULL)
-        return 0;
-    if (denom->len != cantidades->len)
-        return 0;
-
-    if (!bigint_init(&acumulado, "0"))
-        return 0;
-
-    for (size_t i = 0; i < denom->len; i++)
-    {
-        BigInt parcial = {0};
-        BigInt nuevo = {0};
-
-        if (bigint_is_zero(&cantidades->items[i]))
-            continue;
-
-        if (!bigint_multiply(&denom->items[i], &cantidades->items[i], &parcial) ||
-            !bigint_add(&acumulado, &parcial, &nuevo))
-        {
-            bigint_free(&parcial);
-            bigint_free(&acumulado);
-            return 0;
-        }
-
-        bigint_free(&parcial);
-        bigint_free(&acumulado);
-        acumulado = nuevo;
-    }
-
-    bigint_free(total);
-    *total = acumulado;
-    return 1;
-}
-
 static int aplicar_cambio_especifico(const char *moneda, const BigIntArray *denom,
                                      BigIntArray *stock, const BigIntArray *entregadas,
                                      const BigIntArray *devolucion)
@@ -667,8 +602,8 @@ static int aplicar_cambio_especifico(const char *moneda, const BigIntArray *deno
     if (denom->len != stock->len || denom->len != entregadas->len || denom->len != devolucion->len)
         return 0;
 
-    if (!calcular_total_valor(denom, entregadas, &totalEntregado) ||
-        !calcular_total_valor(denom, devolucion, &totalDevolucion))
+    if (!monetary_value(denom, entregadas, &totalEntregado) ||
+        !monetary_value(denom, devolucion, &totalDevolucion))
     {
         bigint_free(&totalEntregado);
         bigint_free(&totalDevolucion);
@@ -713,8 +648,8 @@ static int validar_cambio_especifico_ilimitado(const BigIntArray *denom,
     if (denom->len != entregadas->len || denom->len != devolucion->len)
         return 0;
 
-    if (!calcular_total_valor(denom, entregadas, &totalEntregado) ||
-        !calcular_total_valor(denom, devolucion, &totalDevolucion))
+    if (!monetary_value(denom, entregadas, &totalEntregado) ||
+        !monetary_value(denom, devolucion, &totalDevolucion))
     {
         bigint_free(&totalEntregado);
         bigint_free(&totalDevolucion);
@@ -982,32 +917,6 @@ static int calcular_y_aplicar_cambio(ModoGUI modo, const char *moneda, const Big
     registrar_historial("Cambio portable aplicado con stock.");
     printf("Devolucion aplicada y stock persistido.\n");
     return 1;
-}
-
-static void normalizar_clave_moneda(const char *origen, char *destino, size_t tam_destino)
-{
-    size_t i = 0;
-    size_t j = 0;
-
-    if (destino == NULL || tam_destino == 0)
-        return;
-
-    destino[0] = '\0';
-    if (origen == NULL)
-        return;
-
-    while (origen[i] != '\0' && j + 1 < tam_destino)
-    {
-        unsigned char c = (unsigned char)origen[i];
-
-        if (c == ' ')
-            destino[j++] = '_';
-        else
-            destino[j++] = (char)tolower(c);
-        i++;
-    }
-
-    destino[j] = '\0';
 }
 
 static int resolver_moneda_por_entrada(char monedas[MAX_MONEDAS][MAX_NOMBRE], int nMonedas,
