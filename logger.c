@@ -1,4 +1,5 @@
 #include "logger.h"
+#include "logger_escape.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,11 @@ void logger_close(void)
     (void)logger_close_checked();
 }
 
+static int logger_file_sink(void *context, const char *bytes, size_t length)
+{
+    return fwrite(bytes, 1, length, (FILE *)context) == length;
+}
+
 /* Format once into an owned buffer before writing. Keep the explicit byte
  * count: a formatted NUL is untrusted data too, not the end of the record.
  * The public void interface remains compatible with existing CLI callers.
@@ -77,18 +83,8 @@ static void logger_vlog(const char *prefix, const char *fmt, va_list ap)
     }
 
     int ok = fprintf(g_log, "%s: ", prefix) >= 0;
-    for (int i = 0; ok && i < length; ++i)
-    {
-        unsigned char c = (unsigned char)message[i];
-        if (c == '\n')
-            ok = fputs("\\n", g_log) != EOF;
-        else if (c == '\r')
-            ok = fputs("\\r", g_log) != EOF;
-        else if (c < 32 || c == 127)
-            ok = fputc('?', g_log) != EOF;
-        else
-            ok = fputc(c, g_log) != EOF;
-    }
+    if (ok)
+        ok = logger_escape_record(message, (size_t)length, logger_file_sink, g_log);
     free(message);
     if (ok)
         ok = fputc('\n', g_log) != EOF;
