@@ -3,6 +3,7 @@
 #endif
 
 #include "batch_cli.h"
+#include "coin_range.h"
 #include "bigint.h"
 #include "moneda_gestion.h"
 #include "algoritmo_cambio.h"
@@ -37,51 +38,6 @@ static char *trim(char *s)
     while (end >= s && (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n'))
         *end-- = '\0';
     return s;
-}
-
-/* Reject signed counts, overflow and trailing junk. The SIZE_MAX value
- * is reserved by the solver as "unlimited" and is never a valid CSV bound. */
-static int range_decimal(const char *begin, const char *end, size_t *out)
-{
-    size_t value = 0;
-    if (!begin || !end || !out || begin >= end)
-        return 0;
-    for (const char *p = begin; p < end; ++p)
-    {
-        if (*p < '0' || *p > '9')
-            return 0;
-        size_t digit = (size_t)(*p - '0');
-        if (value > (((size_t)-1) - digit) / 10)
-            return 0;
-        value = value * 10 + digit;
-    }
-    if (value == (size_t)-1)
-        return 0;
-    *out = value;
-    return 1;
-}
-
-static int parse_coin_range(const char *text, size_t *minimum, size_t *maximum)
-{
-    if (!minimum || !maximum)
-        return 0;
-    *minimum = 0;
-    *maximum = (size_t)-1;
-    if (!text || !*text)
-        return 1;
-    const char *end = text + strlen(text);
-    if (text[0] == '=')
-    {
-        if (!range_decimal(text + 1, end, minimum))
-            return 0;
-        *maximum = *minimum;
-        return 1;
-    }
-    const char *dash = strchr(text, '-');
-    if (!dash)
-        return range_decimal(text, end, maximum);
-    return range_decimal(text, dash, minimum) && range_decimal(dash + 1, end, maximum) &&
-           *minimum <= *maximum;
 }
 
 /* CSV inputs must never silently turn a typo into a stock operation. */
@@ -509,7 +465,7 @@ int batch_process_file(const char *rutaEntrada, const char *rutaSalida, const ch
                 free(linea);
                 continue;
             }
-            if (!parse_coin_range(cols[3], &min_m, &max_m))
+            if (!coin_range_parse(cols[3] ? cols[3] : "", 1, 0, &min_m, &max_m))
             {
                 const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_range()};
                 ok = csv_write_row(out, row, 5);
@@ -694,7 +650,7 @@ int batch_process_stream(const char *rutaLog)
             free(linea);
             continue;
         }
-        if (!parse_coin_range(cols[3], &min_m, &max_m))
+        if (!coin_range_parse(cols[3] ? cols[3] : "", 1, 0, &min_m, &max_m))
         {
             const char *row[] = {"", "", monto_txt, "ERROR", batch_note_invalid_range()};
             ok = csv_write_row(stdout, row, 5);
