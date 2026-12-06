@@ -48,6 +48,8 @@ MODULES = [
     ("progvoraz_locale.h", ("progvoraz_locale.h",), ("ProgVorazCs.Core/ProgVorazLocale.cs", "ProgVorazCs.Core/TextKey.cs")),
     ("tests/test_algorithm_boundary_oracle.c", ("tests/test_algorithm_boundary_oracle.cpp",),
      ("ProgVorazCs.Tests/AlgorithmBoundaryOracle.cs",)),
+    ("tests/test_bigint_single_coin.c", ("tests/test_bigint_single_coin.cpp",),
+     ("ProgVorazCs.Tests/BigIntSingleCoinTests.cs",)),
     ("change_preview.h", ("change_preview.h",), ("ProgVorazCs.Core/ChangePreview.cs",)),
     ("tests/test_stock_precision.c", ("tests/test_stock_precision.cpp",),
      ("ProgVorazCs.Tests/StockPrecisionTests.cs",)),
@@ -104,6 +106,7 @@ NATIVE_EXACT = (
     "tests/benchmark_bigint_division.c", "tests/bigint_oracle_cli.c",
     "tests/logger_escape_contract.h", "tests/test_bigint_allocations.c",
     "tests/test_stock_precision.c", "tests/test_vector_dinamico.c",
+    "tests/test_algorithm_boundary_oracle.c", "tests/test_bigint_single_coin.c",
 )
 
 

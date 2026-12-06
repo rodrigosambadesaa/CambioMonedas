@@ -2,6 +2,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef __cplusplus
+#define EMPTY_ARRAY {}
+#else
+#define EMPTY_ARRAY {0}
+#endif
+
 static int failures = 0, cases = 0;
 
 static int make(BigIntArray *out, const char *const *strings, size_t count)
@@ -24,7 +30,7 @@ static void test(const char *description, int mode, const char *amountText,
                  const char *expectedCovered, const char *const *expectedCounts)
 {
     BigInt amount = {0}, covered = {0};
-    BigIntArray denoms = {0}, stock = {0}, result = {0};
+    BigIntArray denoms = EMPTY_ARRAY, stock = EMPTY_ARRAY, result = EMPTY_ARRAY;
     int rc = 0, ok = 1;
     if (!bigint_init(&amount, amountText) || !make(&denoms, denomText, count) ||
         (stockText != NULL && !make(&stock, stockText, count)))
@@ -43,7 +49,16 @@ static void test(const char *description, int mode, const char *amountText,
         rc = calcular_cambio_cercano_stock_con_rango(&amount, &denoms, &stock, 0, 1, &covered,
                                                      &result);
     ++cases;
-    if (!rc || result.len != count)
+    if (expectedCounts == NULL)
+    {
+        if (rc)
+        {
+            fprintf(stderr, "FAIL: %s (unexpected solution)\n", description);
+            ++failures;
+        }
+        goto done;
+    }
+    if (!rc || result.len != count || !result.items)
         ok = 0;
     if (ok)
         for (size_t i = 0; i < count; ++i)
@@ -76,6 +91,14 @@ int main(void)
     const char *sMixed[] = {"1", "50001", "1"};
     const char *one[] = {"1"};
     const char *mixed[] = {"1", "0", "0"};
+    const char *second[] = {"0", "1", "0"};
+    const char *dLarge[] = {"500000", "300000", "1"};
+    const char *sLarge[] = {"0", "1", "10"};
+    const char *dTooLarge[] = {"800000", "900000"};
+    const char *dEmpty[] = {"500000", "300000"};
+    const char *sEmpty[] = {"0", "0"};
+    const char *dHuge[] = {"500000000000000000000000001", "1"};
+    const char *hugeCounts[] = {"1", "0"};
     test("one-coin exact >50000", 0, "50001", d50001, NULL, 1, "", one);
     test("one-coin exact stock >50000", 1, "50001", d50001, s50001, 1, "", one);
     test("closest 1 >50000", 2, "50001", d1, NULL, 1, "1", one);
@@ -84,6 +107,11 @@ int main(void)
     test("closest 50000 stock >50000", 3, "50001", d50000, s50000, 1, "50000", one);
     test("largest valid denomination chosen", 2, "50001", dMixed, NULL, 3, "50000", mixed);
     test("largest available in stock", 3, "50001", dMixed, sMixed, 3, "50000", mixed);
+    test("large nearest", 2, "700001", dLarge, NULL, 3, "500000", mixed);
+    test("large bounded nearest", 3, "700001", dLarge, sLarge, 3, "300000", second);
+    test("no coin fits", 2, "700001", dTooLarge, NULL, 2, NULL, NULL);
+    test("all stock empty", 3, "999999999999999999999999999999", dEmpty, sEmpty, 2, NULL, NULL);
+    test("one exact huge", 2, dHuge[0], dHuge, NULL, 2, dHuge[0], hugeCounts);
     fprintf(stderr, "BigInt one-coin regression: %d checked, %d failures\n", cases, failures);
-    return failures ? 1 : 0;
+    return failures || cases != 13 ? 1 : 0;
 }
