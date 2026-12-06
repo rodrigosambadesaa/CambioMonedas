@@ -24,6 +24,7 @@ MODULES = [
     ("batch_cli.h", ("batch_cli.h", "portable_cli.h"), ("ProgVorazCs.Core/BatchCli.cs", "ProgVorazCs.Core/PortableServices.cs")),
     ("server_http.c", ("server_http.cpp", "portable_cli.cpp"), ("ProgVorazCs.Core/LocalHttpServer.cs",)),
     ("server_http.h", ("server_http.h", "portable_cli.h"), ("ProgVorazCs.Core/LocalHttpServer.cs",)),
+    ("http_request_parser.h", ("http_request_parser.h",), ("ProgVorazCs.Core/HttpRequestParser.cs",)),
     ("moneda_gestion.c", ("moneda_gestion.cpp",), ("ProgVorazCs.Core/CurrencyRepository.cs",)),
     ("moneda_gestion.h", ("moneda_gestion.h",), ("ProgVorazCs.Core/CurrencyData.cs",)),
     ("exchange_api.c", ("exchange_api.cpp",), ("ProgVorazCs.Core/ExchangeRates.cs",)),
@@ -75,7 +76,7 @@ GROUPS = [
      ("ProgVorazCs.Core/BatchCli.cs",)),
     ("HTTP service", ("server_http.c", "server_http.h", "http_request_parser.h"),
      ("server_http.cpp", "server_http.h", "http_request_parser.h"),
-     ("ProgVorazCs.Core/LocalHttpServer.cs",)),
+     ("ProgVorazCs.Core/LocalHttpServer.cs", "ProgVorazCs.Core/HttpRequestParser.cs")),
 ]
 
 
