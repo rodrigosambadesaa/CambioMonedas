@@ -1,4 +1,5 @@
 #include "algoritmo_cambio.h"
+#include "change_small.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -9,99 +10,6 @@
 #define DP_NO_APLICA (-1)
 #define DP_SIN_SOLUCION 0
 #define DP_OK 1
-
-static int bigint_a_size_limitado(const BigInt *n, size_t limite, size_t *valor_out)
-{
-    size_t valor = 0;
-    const char *p;
-
-    if (n == NULL || n->digits == NULL || valor_out == NULL)
-        return 0;
-
-    for (p = n->digits; *p != '\0'; p++)
-    {
-        unsigned int digito;
-
-        if (*p < '0' || *p > '9')
-            return 0;
-
-        digito = (unsigned int)(*p - '0');
-        if (valor > limite / 10 || (valor == limite / 10 && digito > limite % 10))
-            return 0;
-
-        valor = valor * 10 + digito;
-    }
-
-    *valor_out = valor;
-    return 1;
-}
-
-static int bigint_a_size_con_tope(const BigInt *n, size_t tope, size_t *valor_out)
-{
-    size_t valor = 0;
-    const char *p;
-
-    if (n == NULL || n->digits == NULL || valor_out == NULL)
-        return 0;
-
-    for (p = n->digits; *p != '\0'; p++)
-    {
-        unsigned int digito;
-
-        if (*p < '0' || *p > '9')
-            return 0;
-
-        digito = (unsigned int)(*p - '0');
-        if (valor > tope / 10 || (valor == tope / 10 && digito > tope % 10))
-        {
-            *valor_out = tope;
-            return 1;
-        }
-
-        valor = valor * 10 + digito;
-    }
-
-    *valor_out = valor;
-    return 1;
-}
-
-static int size_a_bigint(size_t valor, BigInt *out)
-{
-    char texto[32];
-
-    if (out == NULL)
-        return 0;
-
-    snprintf(texto, sizeof(texto), "%zu", valor);
-    return bigint_init(out, texto);
-}
-
-static int cargar_solucion_size(const size_t *cantidades, size_t len, BigIntArray *solucion)
-{
-    size_t i;
-
-    if (cantidades == NULL || solucion == NULL || len == 0)
-        return 0;
-
-    if (!bigint_array_create(solucion, len))
-        return 0;
-
-    for (i = 0; i < len; i++)
-    {
-        BigInt tmp = {0};
-
-        if (!size_a_bigint(cantidades[i], &tmp) || !bigint_array_set(solucion, i, &tmp))
-        {
-            bigint_free(&tmp);
-            bigint_array_free(solucion);
-            return 0;
-        }
-
-        bigint_free(&tmp);
-    }
-
-    return 1;
-}
 
 static int calcular_dp_ilimitado(const BigInt *monto, const BigIntArray *denom,
                                  BigIntArray *solucion)
@@ -118,7 +26,7 @@ static int calcular_dp_ilimitado(const BigInt *monto, const BigIntArray *denom,
 
     const size_t max_dp_amount =
         (denom != NULL && denom->len <= 8) ? DP_MONTO_MAX_SMALL_ALPHABET : DP_MONTO_MAX;
-    if (!bigint_a_size_limitado(monto, max_dp_amount, &amount))
+    if (!change_to_size(monto, max_dp_amount, &amount, 0))
         return DP_NO_APLICA;
 
     valores = (size_t *)calloc(denom->len, sizeof(size_t));
@@ -132,7 +40,7 @@ static int calcular_dp_ilimitado(const BigInt *monto, const BigIntArray *denom,
 
     for (i = 0; i < denom->len; i++)
     {
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]))
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1))
             goto cleanup;
     }
 
@@ -182,7 +90,7 @@ static int calcular_dp_ilimitado(const BigInt *monto, const BigIntArray *denom,
         i = previo[i];
     }
 
-    resultado = cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
     free(valores);
@@ -212,7 +120,7 @@ static int calcular_dp_stock(const BigInt *monto, const BigIntArray *denom,
 
     const size_t max_dp_amount =
         (denom != NULL && denom->len <= 8) ? DP_MONTO_MAX_SMALL_ALPHABET : DP_MONTO_MAX;
-    if (!bigint_a_size_limitado(monto, max_dp_amount, &amount))
+    if (!change_to_size(monto, max_dp_amount, &amount, 0))
         return DP_NO_APLICA;
 
     if (denom->len > ((size_t)-1) / (amount + 1))
@@ -234,8 +142,8 @@ static int calcular_dp_stock(const BigInt *monto, const BigIntArray *denom,
 
     for (i = 0; i < denom->len; i++)
     {
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]) ||
-            !bigint_a_size_con_tope(&stock->items[i], amount, &topes[i]))
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1) ||
+            !change_to_size(&stock->items[i], amount, &topes[i], 1))
         {
             goto cleanup;
         }
@@ -345,7 +253,7 @@ static int calcular_dp_stock(const BigInt *monto, const BigIntArray *denom,
             goto cleanup;
     }
 
-    resultado = cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
     free(valores);
@@ -377,7 +285,7 @@ static int calcular_dp_ilimitado_rango(const BigInt *monto, const BigIntArray *d
     size_t objetivo_k = (size_t)-1;
     int resultado = DP_NO_APLICA;
 
-    if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &amount))
+    if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
         return DP_NO_APLICA;
 
     valores = (size_t *)calloc(denom->len, sizeof(size_t));
@@ -387,7 +295,7 @@ static int calcular_dp_ilimitado_rango(const BigInt *monto, const BigIntArray *d
 
     for (i = 0; i < denom->len; i++)
     {
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]))
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1))
             goto cleanup;
 
         if (valores[i] > 0 && valores[i] < min_valor)
@@ -399,7 +307,7 @@ static int calcular_dp_ilimitado_rango(const BigInt *monto, const BigIntArray *d
         if (min_monedas == 0)
         {
             resultado =
-                cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+                change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
         }
         else
         {
@@ -512,7 +420,7 @@ static int calcular_dp_ilimitado_rango(const BigInt *monto, const BigIntArray *d
             goto cleanup;
     }
 
-    resultado = cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
     free(valores);
@@ -580,7 +488,7 @@ static int calcular_dp_stock_rango(const BigInt *monto, const BigIntArray *denom
     const size_t invalid = (size_t)-1;
     int resultado = DP_NO_APLICA;
 
-    if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &amount))
+    if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
         return DP_NO_APLICA;
 
     valores = (size_t *)calloc(denom->len, sizeof(size_t));
@@ -593,8 +501,8 @@ static int calcular_dp_stock_rango(const BigInt *monto, const BigIntArray *denom
     {
         size_t cap_uso;
 
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]) ||
-            !bigint_a_size_con_tope(&stock->items[i], amount, &topes[i]))
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1) ||
+            !change_to_size(&stock->items[i], amount, &topes[i], 1))
         {
             goto cleanup;
         }
@@ -618,7 +526,7 @@ static int calcular_dp_stock_rango(const BigInt *monto, const BigIntArray *denom
         if (min_monedas == 0)
         {
             resultado =
-                cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+                change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
         }
         else
         {
@@ -760,7 +668,7 @@ static int calcular_dp_stock_rango(const BigInt *monto, const BigIntArray *denom
             goto cleanup;
     }
 
-    resultado = cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
     free(valores);
@@ -801,7 +709,7 @@ static int calcular_dp_ilimitado_cercano_minimo(const BigIntArray *denom, size_t
 
     for (i = 0; i < denom->len; ++i)
     {
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]) || valores[i] == 0)
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1) || valores[i] == 0)
             goto cleanup;
     }
     for (i = 0; i <= amount; ++i)
@@ -840,7 +748,7 @@ static int calcular_dp_ilimitado_cercano_minimo(const BigIntArray *denom, size_t
             goto cleanup;
         ++cantidades[moneda[sum]];
     }
-    if (!cargar_solucion_size(cantidades, denom->len, solucion))
+    if (!change_publish_sizes(cantidades, denom->len, solucion))
         goto cleanup;
     *monto_cubierto = objetivo;
     resultado = DP_OK;
@@ -873,7 +781,7 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
     size_t objetivo_monto = (size_t)-1;
     int resultado = DP_NO_APLICA;
 
-    if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &amount))
+    if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
         return DP_NO_APLICA;
 
     if (monto_cubierto == NULL)
@@ -886,7 +794,7 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
 
     for (i = 0; i < denom->len; i++)
     {
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]))
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1))
             goto cleanup;
 
         if (valores[i] > 0 && valores[i] < min_valor)
@@ -899,7 +807,7 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
         {
             *monto_cubierto = 0;
             resultado =
-                cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+                change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
         }
         else
         {
@@ -1031,7 +939,7 @@ static int calcular_dp_ilimitado_cercano_rango(const BigInt *monto, const BigInt
     }
 
     *monto_cubierto = objetivo_monto;
-    resultado = cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
     free(valores);
@@ -1080,8 +988,8 @@ static int calcular_dp_stock_cercano_minimo(const BigIntArray *denom, const BigI
 
     for (i = 0; i < denom->len; ++i)
     {
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]) ||
-            !bigint_a_size_con_tope(&stock->items[i], amount, &topes[i]) || valores[i] == 0)
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1) ||
+            !change_to_size(&stock->items[i], amount, &topes[i], 1) || valores[i] == 0)
             goto cleanup;
     }
     for (i = 0; i <= amount; ++i)
@@ -1160,7 +1068,7 @@ static int calcular_dp_stock_cercano_minimo(const BigIntArray *denom, const BigI
             goto cleanup;
         cantidades[nodos[node].denomination] += nodos[node].quantity;
     }
-    if (!cargar_solucion_size(cantidades, denom->len, solucion))
+    if (!change_publish_sizes(cantidades, denom->len, solucion))
         goto cleanup;
     *monto_cubierto = objetivo;
     resultado = DP_OK;
@@ -1200,7 +1108,7 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
     const size_t invalid = (size_t)-1;
     int resultado = DP_NO_APLICA;
 
-    if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &amount))
+    if (!change_to_size(monto, DP_MONTO_MAX, &amount, 0))
         return DP_NO_APLICA;
 
     if (monto_cubierto == NULL)
@@ -1216,8 +1124,8 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
     {
         size_t cap_uso;
 
-        if (!bigint_a_size_con_tope(&denom->items[i], amount + 1, &valores[i]) ||
-            !bigint_a_size_con_tope(&stock->items[i], amount, &topes[i]))
+        if (!change_to_size(&denom->items[i], amount + 1, &valores[i], 1) ||
+            !change_to_size(&stock->items[i], amount, &topes[i], 1))
         {
             goto cleanup;
         }
@@ -1241,7 +1149,7 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
         {
             *monto_cubierto = 0;
             resultado =
-                cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+                change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
         }
         else
         {
@@ -1402,7 +1310,7 @@ static int calcular_dp_stock_cercano_rango(const BigInt *monto, const BigIntArra
     }
 
     *monto_cubierto = objetivo_monto;
-    resultado = cargar_solucion_size(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
+    resultado = change_publish_sizes(cantidades, denom->len, solucion) ? DP_OK : DP_NO_APLICA;
 
 cleanup:
     free(valores);
@@ -1428,7 +1336,7 @@ static int solucion_cumple_max_monedas(const BigIntArray *solucion, size_t max_m
     {
         size_t valor;
 
-        if (!bigint_a_size_limitado(&solucion->items[i], max_monedas - total, &valor))
+        if (!change_to_size(&solucion->items[i], max_monedas - total, &valor, 0))
             return 0;
 
         total += valor;
@@ -1470,9 +1378,9 @@ static int pasos_residuo_minimo(const BigInt *quotient, size_t high_loss, size_t
         *out_steps = 0;
         return 1;
     }
-    if (!size_a_bigint(high_loss, &loss) || !bigint_subtract(quotient, &loss, &x) ||
-        !size_a_bigint(y, &small) || !bigint_add(&x, &small, &total) ||
-        !size_a_bigint(minimum, &bound))
+    if (!change_from_size(high_loss, &loss) || !bigint_subtract(quotient, &loss, &x) ||
+        !change_from_size(y, &small) || !bigint_add(&x, &small, &total) ||
+        !change_from_size(minimum, &bound))
         goto end;
     if (bigint_compare(&total, &bound) >= 0)
     {
@@ -1481,10 +1389,10 @@ static int pasos_residuo_minimo(const BigInt *quotient, size_t high_loss, size_t
         goto end;
     }
     if (!bigint_subtract(&bound, &total, &deficit) ||
-        !bigint_a_size_limitado(&deficit, minimum, &missing) || missing == 0)
+        !change_to_size(&deficit, minimum, &missing, 0) || missing == 0)
         goto end;
     steps = 1 + (missing - 1) / delta;
-    if (!size_a_bigint(steps, &steps_big) || !size_a_bigint(high_step, &step_big) ||
+    if (!change_from_size(steps, &steps_big) || !change_from_size(high_step, &step_big) ||
         !bigint_multiply(&steps_big, &step_big, &needed))
         goto end;
     if (bigint_compare(&x, &needed) < 0)
@@ -1531,8 +1439,8 @@ static int cercano_dos_denominaciones_bigint(const BigInt *monto, const BigIntAr
     if (!monto || !monto->digits || !denom || !denom->items || denom->len != 2 || !monto_cubierto ||
         !solucion)
         return -1;
-    if (!bigint_a_size_limitado(&denom->items[0], 50000, &d[0]) ||
-        !bigint_a_size_limitado(&denom->items[1], 50000, &d[1]) || d[0] == 0 || d[1] == 0 ||
+    if (!change_to_size(&denom->items[0], 50000, &d[0], 0) ||
+        !change_to_size(&denom->items[1], 50000, &d[1], 0) || d[0] == 0 || d[1] == 0 ||
         d[0] == d[1])
         return -1;
 
@@ -1554,9 +1462,9 @@ static int cercano_dos_denominaciones_bigint(const BigInt *monto, const BigIntAr
     if (b != 0 && max_y - 1 > SIZE_MAX / b)
         return -1;
     cap = (max_y - 1) * b;
-    if (!bigint_a_size_con_tope(monto, cap, &clipped) || !size_a_bigint(a, &large) ||
+    if (!change_to_size(monto, cap, &clipped, 1) || !change_from_size(a, &large) ||
         !bigint_divmod(monto, &large, &big_q, &big_r) ||
-        !bigint_a_size_limitado(&big_r, a - 1, &remaining_mod))
+        !change_to_size(&big_r, a - 1, &remaining_mod, 0))
         goto cleanup;
 
     for (size_t y = 0; y < max_y; ++y)
@@ -1583,9 +1491,9 @@ static int cercano_dos_denominaciones_bigint(const BigInt *monto, const BigIntAr
     }
     if (best_rem == SIZE_MAX)
         goto cleanup;
-    if (!size_a_bigint(best_y * b, &paid) || !bigint_subtract(monto, &paid, &left) ||
+    if (!change_from_size(best_y * b, &paid) || !bigint_subtract(monto, &paid, &left) ||
         !bigint_divmod(&left, &large, &high_count, &residual) ||
-        !bigint_subtract(monto, &residual, &partial) || !size_a_bigint(best_y, &low_count))
+        !bigint_subtract(monto, &residual, &partial) || !change_from_size(best_y, &low_count))
         goto cleanup;
     if (bigint_is_zero(&partial))
         goto cleanup;
@@ -1594,8 +1502,8 @@ static int cercano_dos_denominaciones_bigint(const BigInt *monto, const BigIntAr
         BigInt steps = {0}, hi_unit = {0}, lo_unit = {0};
         BigInt hi_take = {0}, lo_add = {0}, adjusted_hi = {0}, adjusted_lo = {0};
         int adjusted =
-            size_a_bigint(best_steps, &steps) && size_a_bigint(b / g, &hi_unit) &&
-            size_a_bigint(a / g, &lo_unit) && bigint_multiply(&steps, &hi_unit, &hi_take) &&
+            change_from_size(best_steps, &steps) && change_from_size(b / g, &hi_unit) &&
+            change_from_size(a / g, &lo_unit) && bigint_multiply(&steps, &hi_unit, &hi_take) &&
             bigint_multiply(&steps, &lo_unit, &lo_add) &&
             bigint_subtract(&high_count, &hi_take, &adjusted_hi) &&
             bigint_add(&low_count, &lo_add, &adjusted_lo) &&
@@ -1680,9 +1588,9 @@ static int cercano_dos_denominaciones_stock_size(const BigInt *monto, const BigI
 
     if (!monto || !denom || !denom->items || denom->len != 2 || !stock || !stock->items ||
         stock->len != 2 || !monto_cubierto || !solucion ||
-        !bigint_a_size_limitado(monto, SIZE_MAX, &amount) ||
-        !bigint_a_size_limitado(&denom->items[0], 50000, &d[0]) ||
-        !bigint_a_size_limitado(&denom->items[1], 50000, &d[1]) || !d[0] || !d[1] || d[0] == d[1])
+        !change_to_size(monto, SIZE_MAX, &amount, 0) ||
+        !change_to_size(&denom->items[0], 50000, &d[0], 0) ||
+        !change_to_size(&denom->items[1], 50000, &d[1], 0) || !d[0] || !d[1] || d[0] == d[1])
         return -1;
 
     if (d[1] > d[0])
@@ -1691,8 +1599,8 @@ static int cercano_dos_denominaciones_stock_size(const BigInt *monto, const BigI
         low = 0;
     }
     size_t a = d[high], b = d[low];
-    if (!bigint_a_size_con_tope(&stock->items[high], amount / a, &high_stock) ||
-        !bigint_a_size_con_tope(&stock->items[low], amount / b, &max_y))
+    if (!change_to_size(&stock->items[high], amount / a, &high_stock, 1) ||
+        !change_to_size(&stock->items[low], amount / b, &max_y, 1))
         return 0;
     gcd = a;
     {
@@ -1731,11 +1639,11 @@ static int cercano_dos_denominaciones_stock_size(const BigInt *monto, const BigI
 
     if (!best.found)
         return 0;
-    if (!size_a_bigint(best.high_count, &hi) || !size_a_bigint(best.low_count, &lo) ||
+    if (!change_from_size(best.high_count, &hi) || !change_from_size(best.low_count, &lo) ||
         !bigint_array_create(solucion, 2))
         goto cleanup;
     if (!bigint_array_set(solucion, high, &hi) || !bigint_array_set(solucion, low, &lo) ||
-        !size_a_bigint(best.covered, monto_cubierto))
+        !change_from_size(best.covered, monto_cubierto))
     {
         bigint_array_free(solucion);
         goto cleanup;
@@ -1991,7 +1899,7 @@ static int testigo_corto_rec(const BigInt *remaining, const BigIntArray *denom,
             continue;
         if (stock)
         {
-            if (!bigint_a_size_con_tope(&stock->items[i], 20, &limit))
+            if (!change_to_size(&stock->items[i], 20, &limit, 1))
                 return -1;
             if (counts[i] >= limit)
                 continue;
@@ -2045,7 +1953,7 @@ static int testigo_corto_bigint(const BigInt *amount, const BigIntArray *denom,
             if (bigint_compare(&denom->items[i], largest) > 0)
                 largest = &denom->items[i];
         }
-        ok = size_a_bigint(max, &copies) && bigint_multiply(largest, &copies, &max_possible);
+        ok = change_from_size(max, &copies) && bigint_multiply(largest, &copies, &max_possible);
         too_large = ok && bigint_compare(amount, &max_possible) > 0;
         bigint_free(&copies);
         bigint_free(&max_possible);
@@ -2067,7 +1975,7 @@ static int testigo_corto_bigint(const BigInt *amount, const BigIntArray *denom,
     for (i = 0; i < denom->len; ++i)
     {
         BigInt qty = {0};
-        int ok = size_a_bigint(counts[i], &qty) && bigint_array_set(out, i, &qty);
+        int ok = change_from_size(counts[i], &qty) && bigint_array_set(out, i, &qty);
         bigint_free(&qty);
         if (!ok)
         {
@@ -2089,6 +1997,9 @@ int calcular_cambio_optimo(const BigInt *monto, const BigIntArray *denominacione
 
     if (monto == NULL || denominaciones == NULL || solucion == NULL)
         return 0;
+
+    if (denominaciones->len == 1)
+        return change_single_denomination(monto, denominaciones, NULL, 0, SIZE_MAX, 0, NULL, solucion);
 
     dp = calcular_dp_ilimitado(monto, denominaciones, solucion);
     if (dp != DP_NO_APLICA)
@@ -2148,6 +2059,9 @@ int calcular_cambio_optimo_stock(const BigInt *monto, const BigIntArray *denomin
         return 0;
     if (denominaciones->len != stock->len)
         return 0;
+
+    if (denominaciones->len == 1)
+        return change_single_denomination(monto, denominaciones, stock, 0, SIZE_MAX, 0, NULL, solucion);
 
     dp = calcular_dp_stock(monto, denominaciones, stock, solucion);
     if (dp != DP_NO_APLICA)
@@ -2220,83 +2134,6 @@ int calcular_cambio_optimo_con_limite(const BigInt *monto, const BigIntArray *de
     return calcular_cambio_optimo_con_rango(monto, denominaciones, 0, limite_monedas, solucion);
 }
 
-static int calcular_cercano_una_denominacion_bigint(const BigInt *monto, const BigIntArray *denom,
-                                                    const BigIntArray *stock, size_t min_monedas,
-                                                    size_t max_monedas, BigInt *monto_cubierto,
-                                                    BigIntArray *solucion);
-
-/* A single denomination permits an exact large-range decision in constant
- * auxiliary space, unlike the general BigInt fallback with min>0. */
-static int calcular_exacto_una_denominacion_bigint(const BigInt *monto, const BigIntArray *denom,
-                                                   const BigIntArray *stock, size_t min_monedas,
-                                                   size_t max_monedas, BigIntArray *solucion)
-{
-    BigInt cubierto = {0};
-    int ok = calcular_cercano_una_denominacion_bigint(monto, denom, stock, min_monedas, max_monedas,
-                                                      &cubierto, solucion);
-    if (ok && bigint_compare(&cubierto, monto) != 0)
-    {
-        bigint_array_free(solucion);
-        ok = 0;
-    }
-    bigint_free(&cubierto);
-    return ok;
-}
-
-/*
- * Exact O(n) solver for a single-coin constraint. Also computes the closest
- * nonzero amount representable with exactly one coin, without allocating
- * proportional to the BigInt amount.
- */
-static int calcular_cambio_una_moneda(const BigInt *monto, const BigIntArray *denom,
-                                      const BigIntArray *stock, int cercano, BigInt *cubierto,
-                                      BigIntArray *solucion)
-{
-    size_t mejor;
-    size_t i;
-    BigInt uno = {0};
-    BigInt cero = {0};
-
-    if (monto == NULL || denom == NULL || denom->items == NULL || denom->len == 0 ||
-        solucion == NULL || (stock != NULL && (stock->items == NULL || stock->len != denom->len)))
-        return 0;
-
-    mejor = denom->len;
-    for (i = 0; i < denom->len; ++i)
-    {
-        int cmp;
-        if (bigint_is_zero(&denom->items[i]) || (stock != NULL && bigint_is_zero(&stock->items[i])))
-            continue;
-        cmp = bigint_compare(&denom->items[i], monto);
-        if (cmp > 0 || (!cercano && cmp != 0))
-            continue;
-        if (mejor == denom->len || bigint_compare(&denom->items[i], &denom->items[mejor]) > 0)
-            mejor = i;
-    }
-
-    if (mejor == denom->len || !bigint_init(&uno, "1") || !bigint_init(&cero, "0") ||
-        !bigint_array_create(solucion, denom->len))
-        goto fallo;
-
-    for (i = 0; i < denom->len; ++i)
-    {
-        if (!bigint_array_set(solucion, i, i == mejor ? &uno : &cero))
-            goto fallo;
-    }
-    if (cubierto != NULL && !copiar_bigint(cubierto, &denom->items[mejor]))
-        goto fallo;
-
-    bigint_free(&uno);
-    bigint_free(&cero);
-    return 1;
-
-fallo:
-    bigint_free(&uno);
-    bigint_free(&cero);
-    bigint_array_free(solucion);
-    return 0;
-}
-
 static int minimo_residuos_escalado(const BigInt *amount, const BigIntArray *denom, size_t minimum,
                                     BigInt *covered, BigIntArray *result, int nearest);
 
@@ -2310,16 +2147,12 @@ int calcular_cambio_optimo_con_rango(const BigInt *monto, const BigIntArray *den
     if (min_monedas > max_monedas)
         return 0;
 
-    if (min_monedas <= 1 && max_monedas == 1 && !bigint_is_zero(monto))
-        return calcular_cambio_una_moneda(monto, denominaciones, NULL, 0, NULL, solucion);
-
+    if (max_monedas == 1 || (max_monedas == 2 && denominaciones->len <= 256))
+        return change_short_plan(monto, denominaciones, NULL, min_monedas, max_monedas, 0,
+                                 NULL, solucion);
     if (denominaciones->len == 1)
-    {
-        size_t small = 0;
-        if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &small))
-            return calcular_exacto_una_denominacion_bigint(monto, denominaciones, NULL, min_monedas,
-                                                           max_monedas, solucion);
-    }
+        return change_single_denomination(monto, denominaciones, NULL, min_monedas,
+                                           max_monedas, 0, NULL, solucion);
 
     dp = calcular_dp_ilimitado_rango(monto, denominaciones, min_monedas, max_monedas, solucion);
     if (dp != DP_NO_APLICA)
@@ -2392,16 +2225,12 @@ int calcular_cambio_optimo_stock_con_rango(const BigInt *monto, const BigIntArra
     if (min_monedas > max_monedas)
         return 0;
 
-    if (min_monedas <= 1 && max_monedas == 1 && !bigint_is_zero(monto))
-        return calcular_cambio_una_moneda(monto, denominaciones, stock, 0, NULL, solucion);
-
+    if (max_monedas == 1 || (max_monedas == 2 && denominaciones->len <= 256))
+        return change_short_plan(monto, denominaciones, stock, min_monedas, max_monedas, 0,
+                                 NULL, solucion);
     if (denominaciones->len == 1)
-    {
-        size_t small = 0;
-        if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &small))
-            return calcular_exacto_una_denominacion_bigint(monto, denominaciones, stock,
-                                                           min_monedas, max_monedas, solucion);
-    }
+        return change_single_denomination(monto, denominaciones, stock, min_monedas,
+                                           max_monedas, 0, NULL, solucion);
 
     dp = calcular_dp_stock_rango(monto, denominaciones, stock, min_monedas, max_monedas, solucion);
     if (dp != DP_NO_APLICA)
@@ -2450,145 +2279,6 @@ int calcular_cambio_optimo_stock_con_rango(const BigInt *monto, const BigIntArra
  * integers. This route prevents the large-amount fallback from ignoring
  * min/max coin limits or rejecting legitimate partial coverage.
  */
-static int calcular_cercano_una_denominacion_bigint(const BigInt *monto, const BigIntArray *denom,
-                                                    const BigIntArray *stock, size_t min_monedas,
-                                                    size_t max_monedas, BigInt *monto_cubierto,
-                                                    BigIntArray *solucion)
-{
-    BigInt cantidad = {0}, resto = {0}, minimo = {0};
-    BigInt maximo = {0}, cubierto = {0};
-    int ok = 0;
-
-    if (!monto || !denom || !denom->items || denom->len != 1 || !denom->items[0].digits ||
-        bigint_is_zero(&denom->items[0]) || !monto_cubierto || !solucion ||
-        (stock && (!stock->items || stock->len != 1)))
-        return 0;
-
-    if (!bigint_divmod(monto, &denom->items[0], &cantidad, &resto))
-        goto cleanup;
-    if (stock && bigint_compare(&cantidad, &stock->items[0]) > 0 &&
-        !bigint_set(&cantidad, &stock->items[0]))
-        goto cleanup;
-    if (max_monedas != (size_t)-1)
-    {
-        if (!size_a_bigint(max_monedas, &maximo))
-            goto cleanup;
-        if (bigint_compare(&cantidad, &maximo) > 0 && !bigint_set(&cantidad, &maximo))
-            goto cleanup;
-    }
-    if (!size_a_bigint(min_monedas, &minimo) || bigint_is_zero(&cantidad) ||
-        bigint_compare(&cantidad, &minimo) < 0 ||
-        !bigint_multiply(&cantidad, &denom->items[0], &cubierto))
-        goto cleanup;
-
-    if (!bigint_array_create(solucion, 1))
-        goto cleanup;
-    if (!bigint_array_set(solucion, 0, &cantidad) || !bigint_set(monto_cubierto, &cubierto))
-    {
-        bigint_array_free(solucion);
-        goto cleanup;
-    }
-    ok = 1;
-
-cleanup:
-    bigint_free(&cantidad);
-    bigint_free(&resto);
-    bigint_free(&minimo);
-    bigint_free(&maximo);
-    bigint_free(&cubierto);
-    return ok;
-}
-
-/*
- * Certified nearest change with at most two pieces. O(n^2) denomination
- * combinations and no allocation proportional to the requested BigInt.
- * For equal covered sums, one coin wins over two coins.
- */
-static int calcular_cercano_hasta_dos_bigint(const BigInt *monto, const BigIntArray *denom,
-                                             const BigIntArray *stock, size_t minimo,
-                                             BigInt *cubierto, BigIntArray *solucion)
-{
-    BigInt cero = {0}, uno = {0}, dos = {0}, mejor = {0};
-    size_t i, j, primero, segundo;
-    int ok = 0, creado = 0;
-    if (!monto || !monto->digits || !denom || !denom->items || !denom->len || denom->len > 256 ||
-        !cubierto || !solucion || minimo > 2 ||
-        (stock && (!stock->items || stock->len != denom->len)))
-        return 0;
-    primero = segundo = denom->len;
-    if (!bigint_init(&cero, "0") || !bigint_init(&uno, "1") || !bigint_init(&dos, "2") ||
-        !bigint_init(&mejor, "0"))
-        goto fin;
-
-    if (minimo <= 1)
-    {
-        for (i = 0; i < denom->len; ++i)
-        {
-            if (!denom->items[i].digits || bigint_is_zero(&denom->items[i]) ||
-                (stock &&
-                 (!stock->items[i].digits || bigint_compare(&stock->items[i], &uno) < 0)) ||
-                bigint_compare(&denom->items[i], monto) > 0 ||
-                bigint_compare(&denom->items[i], &mejor) <= 0)
-                continue;
-            if (!bigint_set(&mejor, &denom->items[i]))
-                goto fin;
-            primero = i;
-            segundo = denom->len;
-        }
-    }
-
-    for (i = 0; i < denom->len; ++i)
-    {
-        if (!denom->items[i].digits || bigint_is_zero(&denom->items[i]) ||
-            (stock && (!stock->items[i].digits || bigint_compare(&stock->items[i], &uno) < 0)))
-            continue;
-        for (j = i; j < denom->len; ++j)
-        {
-            BigInt suma = {0};
-            if (!denom->items[j].digits || bigint_is_zero(&denom->items[j]) ||
-                (stock && (!stock->items[j].digits ||
-                           bigint_compare(&stock->items[j], i == j ? &dos : &uno) < 0)))
-                continue;
-            if (!bigint_add(&denom->items[i], &denom->items[j], &suma))
-                goto fin;
-            if (bigint_compare(&suma, monto) <= 0 && bigint_compare(&suma, &mejor) > 0)
-            {
-                if (!bigint_set(&mejor, &suma))
-                {
-                    bigint_free(&suma);
-                    goto fin;
-                }
-                primero = i;
-                segundo = j;
-            }
-            bigint_free(&suma);
-        }
-    }
-
-    if (primero == denom->len || !bigint_array_create(solucion, denom->len))
-        goto fin;
-    creado = 1;
-    for (i = 0; i < denom->len; ++i)
-    {
-        const BigInt *cantidad = (i == primero && i == segundo)   ? &dos
-                                 : (i == primero || i == segundo) ? &uno
-                                                                  : &cero;
-        if (!bigint_array_set(solucion, i, cantidad))
-            goto fin;
-    }
-    if (!bigint_set(cubierto, &mejor))
-        goto fin;
-    ok = 1;
-fin:
-    if (!ok && creado)
-        bigint_array_free(solucion);
-    bigint_free(&cero);
-    bigint_free(&uno);
-    bigint_free(&dos);
-    bigint_free(&mejor);
-    return ok;
-}
-
 /* A maximum-piece witness certifies coverage, not the minimum feasible
  * number of pieces. Refine at that SAME amount, never reducing coverage.
  * If the unrestricted minimum misses the lower bound, try the exact range
@@ -2600,7 +2290,7 @@ static size_t contar_piezas_dp(const BigIntArray *plan, size_t cap)
     for (size_t i = 0; i < plan->len; ++i)
     {
         size_t count = 0;
-        if (!bigint_a_size_limitado(&plan->items[i], cap - total, &count))
+        if (!change_to_size(&plan->items[i], cap - total, &count, 0))
             return SIZE_MAX;
         total += count;
     }
@@ -2618,7 +2308,7 @@ static void refinar_minimo_cercano(const BigIntArray *denom, const BigIntArray *
         return;
     BigInt amount = {0};
     BigIntArray plan = {0};
-    if (!size_a_bigint(covered, &amount))
+    if (!change_from_size(covered, &amount))
         return;
     int status = stock ? calcular_dp_stock(&amount, denom, stock, &plan)
                        : calcular_dp_ilimitado(&amount, denom, &plan);
@@ -2682,7 +2372,7 @@ static int cercano_minimo_residuos(const BigInt *amount, const BigIntArray *deno
         return -1;
     for (size_t i = 0; i < denom->len; ++i)
     {
-        if (!bigint_a_size_limitado(&denom->items[i], VALUE_LIMIT, &values[i]) || !values[i])
+        if (!change_to_size(&denom->items[i], VALUE_LIMIT, &values[i], 0) || !values[i])
             return -1;
         if (values[i] < m)
         {
@@ -2692,7 +2382,7 @@ static int cercano_minimo_residuos(const BigInt *amount, const BigIntArray *deno
     }
     if (m > MOD_LIMIT)
         return -1;
-    if (!size_a_bigint(m, &divisor) || !size_a_bigint(minimum, &bound) ||
+    if (!change_from_size(m, &divisor) || !change_from_size(minimum, &bound) ||
         !bigint_multiply(&divisor, &bound, &minCost))
         goto cleanup;
     if (bigint_compare(amount, &minCost) < 0)
@@ -2701,9 +2391,9 @@ static int cercano_minimo_residuos(const BigInt *amount, const BigIntArray *deno
         goto cleanup;
     }
     if (!bigint_subtract(amount, &minCost, &surplus) ||
-        !bigint_a_size_con_tope(&surplus, cap, &room) ||
-        !bigint_a_size_con_tope(amount, cap, &available) ||
-        !bigint_divmod(amount, &divisor, &q, &r) || !bigint_a_size_limitado(&r, m - 1, &rem))
+        !change_to_size(&surplus, cap, &room, 1) ||
+        !change_to_size(amount, cap, &available, 1) ||
+        !bigint_divmod(amount, &divisor, &q, &r) || !change_to_size(&r, m - 1, &rem, 0))
         goto cleanup;
 
     penalty = malloc(m * sizeof(*penalty));
@@ -2757,10 +2447,10 @@ static int cercano_minimo_residuos(const BigInt *amount, const BigIntArray *deno
                 goto cleanup;
             ++counts[coin[v]];
         }
-        if (!size_a_bigint(delta, &gap) || !bigint_subtract(amount, &gap, &candidate) ||
-            !size_a_bigint(base[target], &rep) || !bigint_subtract(&candidate, &rep, &extra) ||
+        if (!change_from_size(delta, &gap) || !bigint_subtract(amount, &gap, &candidate) ||
+            !change_from_size(base[target], &rep) || !bigint_subtract(&candidate, &rep, &extra) ||
             !bigint_divmod(&extra, &divisor, &padding, &rest) || !bigint_is_zero(&rest) ||
-            !cargar_solucion_size(counts, denom->len, result))
+            !change_publish_sizes(counts, denom->len, result))
             goto cleanup;
         if (!bigint_array_set(result, mi, &padding) || !bigint_set(covered, &candidate))
         {
@@ -2810,7 +2500,7 @@ static int minimo_residuos_escalado(const BigInt *amount, const BigIntArray *den
         return rc;
     for (size_t i = 0; i < denom->len; ++i)
     {
-        if (!bigint_a_size_limitado(&denom->items[i], SIZE_MAX, &values[i]) || !values[i])
+        if (!change_to_size(&denom->items[i], SIZE_MAX, &values[i], 0) || !values[i])
             return -1;
         size_t x = values[i];
         while (x)
@@ -2822,7 +2512,7 @@ static int minimo_residuos_escalado(const BigInt *amount, const BigIntArray *den
     }
     if (unit <= 1)
         return -1;
-    if (!size_a_bigint(unit, &factor) || !bigint_divmod(amount, &factor, &scaled, &remainder))
+    if (!change_from_size(unit, &factor) || !bigint_divmod(amount, &factor, &scaled, &remainder))
         goto cleanup;
     if (!nearest && !bigint_is_zero(&remainder))
     {
@@ -2832,7 +2522,7 @@ static int minimo_residuos_escalado(const BigInt *amount, const BigIntArray *den
     if (!bigint_array_create(&types, denom->len))
         goto cleanup;
     for (size_t i = 0; i < denom->len; ++i)
-        if (!size_a_bigint(values[i] / unit, &value) || !bigint_array_set(&types, i, &value))
+        if (!change_from_size(values[i] / unit, &value) || !bigint_array_set(&types, i, &value))
             goto cleanup;
     rc = cercano_minimo_residuos(&scaled, &types, minimum, &normalized, result, nearest);
     if (rc == 1 && !bigint_multiply(&normalized, &factor, covered))
@@ -2862,25 +2552,17 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto, const BigIntArray *de
     if (min_monedas > max_monedas)
         return 0;
 
-    if (min_monedas <= 1 && max_monedas == 1)
-        return calcular_cambio_una_moneda(monto, denominaciones, NULL, 1, monto_cubierto, solucion);
-
-    if (max_monedas == 2 && denominaciones->len <= 256)
-        return calcular_cercano_hasta_dos_bigint(monto, denominaciones, NULL, min_monedas,
-                                                 monto_cubierto, solucion);
-
+    if (max_monedas == 1 || (max_monedas == 2 && denominaciones->len <= 256))
+        return change_short_plan(monto, denominaciones, NULL, min_monedas, max_monedas, 1,
+                                 monto_cubierto, solucion);
     if (denominaciones->len == 1)
-    {
-        size_t small_amount = 0;
-        if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &small_amount))
-            return calcular_cercano_una_denominacion_bigint(
-                monto, denominaciones, NULL, min_monedas, max_monedas, monto_cubierto, solucion);
-    }
+        return change_single_denomination(monto, denominaciones, NULL, min_monedas,
+                                           max_monedas, 1, monto_cubierto, solucion);
 
     if (min_monedas > 0 && max_monedas == SIZE_MAX)
     {
         size_t small_amount = 0;
-        if (bigint_a_size_limitado(monto, DP_MONTO_MAX, &small_amount))
+        if (change_to_size(monto, DP_MONTO_MAX, &small_amount, 0))
         {
             dp = calcular_dp_ilimitado_cercano_minimo(denominaciones, small_amount, min_monedas,
                                                       &cubierto_size, solucion);
@@ -2889,7 +2571,7 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto, const BigIntArray *de
                 if (dp != DP_OK)
                     return 0;
                 refinar_minimo_cercano(denominaciones, NULL, cubierto_size, min_monedas, solucion);
-                if (!size_a_bigint(cubierto_size, monto_cubierto))
+                if (!change_from_size(cubierto_size, monto_cubierto))
                 {
                     bigint_array_free(solucion);
                     return 0;
@@ -2905,7 +2587,7 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto, const BigIntArray *de
     if (denominaciones->len == 2 && max_monedas == SIZE_MAX)
     {
         size_t small_amount = 0;
-        if (min_monedas > 0 || !bigint_a_size_limitado(monto, DP_MONTO_MAX, &small_amount))
+        if (min_monedas > 0 || !change_to_size(monto, DP_MONTO_MAX, &small_amount, 0))
         {
             int two = cercano_dos_denominaciones_bigint(monto, denominaciones, min_monedas,
                                                         monto_cubierto, solucion);
@@ -2929,7 +2611,7 @@ int calcular_cambio_cercano_con_rango(const BigInt *monto, const BigIntArray *de
         if (dp != DP_OK)
             return 0;
 
-        return size_a_bigint(cubierto_size, monto_cubierto);
+        return change_from_size(cubierto_size, monto_cubierto);
     }
 
     if (min_monedas == 0)
@@ -2966,26 +2648,17 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto, const BigIntArr
     if (min_monedas > max_monedas)
         return 0;
 
-    if (min_monedas <= 1 && max_monedas == 1)
-        return calcular_cambio_una_moneda(monto, denominaciones, stock, 1, monto_cubierto,
-                                          solucion);
-
-    if (max_monedas == 2 && denominaciones->len <= 256)
-        return calcular_cercano_hasta_dos_bigint(monto, denominaciones, stock, min_monedas,
-                                                 monto_cubierto, solucion);
-
+    if (max_monedas == 1 || (max_monedas == 2 && denominaciones->len <= 256))
+        return change_short_plan(monto, denominaciones, stock, min_monedas, max_monedas, 1,
+                                 monto_cubierto, solucion);
     if (denominaciones->len == 1)
-    {
-        size_t small_amount = 0;
-        if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &small_amount))
-            return calcular_cercano_una_denominacion_bigint(
-                monto, denominaciones, stock, min_monedas, max_monedas, monto_cubierto, solucion);
-    }
+        return change_single_denomination(monto, denominaciones, stock, min_monedas,
+                                           max_monedas, 1, monto_cubierto, solucion);
 
     if (denominaciones->len == 2 && min_monedas == 0 && max_monedas == SIZE_MAX)
     {
         size_t small_amount = 0;
-        if (!bigint_a_size_limitado(monto, DP_MONTO_MAX, &small_amount))
+        if (!change_to_size(monto, DP_MONTO_MAX, &small_amount, 0))
         {
             int exact = cercano_dos_denominaciones_stock_size(monto, denominaciones, stock,
                                                               monto_cubierto, solucion);
@@ -2997,7 +2670,7 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto, const BigIntArr
     if (min_monedas > 0 && max_monedas == SIZE_MAX)
     {
         size_t small_amount = 0;
-        if (bigint_a_size_limitado(monto, DP_MONTO_MAX, &small_amount))
+        if (change_to_size(monto, DP_MONTO_MAX, &small_amount, 0))
         {
             dp = calcular_dp_stock_cercano_minimo(denominaciones, stock, small_amount, min_monedas,
                                                   &cubierto_size, solucion);
@@ -3006,7 +2679,7 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto, const BigIntArr
                 if (dp != DP_OK)
                     return 0;
                 refinar_minimo_cercano(denominaciones, stock, cubierto_size, min_monedas, solucion);
-                if (!size_a_bigint(cubierto_size, monto_cubierto))
+                if (!change_from_size(cubierto_size, monto_cubierto))
                 {
                     bigint_array_free(solucion);
                     return 0;
@@ -3025,7 +2698,7 @@ int calcular_cambio_cercano_stock_con_rango(const BigInt *monto, const BigIntArr
         if (dp != DP_OK)
             return 0;
 
-        return size_a_bigint(cubierto_size, monto_cubierto);
+        return change_from_size(cubierto_size, monto_cubierto);
     }
 
     if (min_monedas == 0)
