@@ -906,13 +906,14 @@ static int cargar_claves_monedas_archivo(const char *archivo, char claves[][MAX_
             return 0;
         }
 
-        if (*cantidad >= max_claves || strlen(token) >= MAX_TOKEN)
+        size_t longitud = strlen(token);
+        if (*cantidad >= max_claves || longitud >= MAX_TOKEN)
         {
             fclose(fp);
             return 0;
         }
 
-        snprintf(claves[*cantidad], MAX_TOKEN, "%s", token);
+        memcpy(claves[*cantidad], token, longitud + 1);
         (*cantidad)++;
     }
 
