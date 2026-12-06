@@ -61,7 +61,7 @@ run: $(TARGET)
 $(BUILD_DIR):
 	mkdir $(BUILD_DIR)
 
-$(TEST_TARGET): $(TEST_SRC) | $(BUILD_DIR)
+$(TEST_TARGET): $(TEST_SRC) $(wildcard *.h) | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -I. $(TEST_SRC) -o $(TEST_TARGET) $(LDFLAGS)
 
 test: CFLAGS += -O0 -g
