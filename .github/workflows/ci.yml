@@ -37,6 +37,15 @@ jobs:
         run: |
           make test
 
+      - name: Inventory vector contract (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          gcc -std=c2x -Wall -Wextra -Wpedantic -Werror -I. \
+            tests/test_currency_vectors.c moneda_gestion.c bigint.c vector_dinamico.c \
+            -o currency_vectors_test
+          ./currency_vectors_test
+          rm -f currency_vectors_test
+
       - name: Build (macOS)
         if: runner.os == 'macOS'
         run: |
