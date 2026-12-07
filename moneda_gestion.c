@@ -188,7 +188,7 @@ static int actualizar_stock_bajo_bloqueo(const char *nombreMoneda, const BigIntA
 
     if (!cargar_denominaciones_moneda(nombreMoneda, &denominaciones))
         return 0;
-    int expected = denominaciones.len == stock->len;
+    int expected = validar_vectores_moneda(&denominaciones, stock);
     bigint_array_free(&denominaciones);
     if (!expected)
         return 0;
