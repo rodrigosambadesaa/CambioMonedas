@@ -100,11 +100,19 @@ GROUPS = [
     ("Console and shared input parsing", ("app_console.c", "app_console.h", "coin_range.h", "console_text.h"),
      ("app_console.cpp", "app_console.h", "coin_range.h", "console_text.h"),
      ("ProgVorazCs.Console/app_console.cs", "ProgVorazCs.Core/CoinRange.cs", "ProgVorazCs.Core/TextKey.cs")),
-    ("Portable terminal interface", ("gui_portable.c",),\n     ("gui_portable.cpp",),\n     ("ProgVorazCs.Console/gui_portable.cs",)),\n    ("Native window interface", ("gui_window.c",),
+    ("Portable terminal interface", ("gui_portable.c",),
+     ("gui_portable.cpp",),
+     ("ProgVorazCs.Console/gui_portable.cs",)),
+    ("Native window interface", ("gui_window.c",),
      ("gui_window.cpp",),
      ("ProgVorazCs.Gui/Form1.cs", "ProgVorazCs.Gui/Form1.Designer.cs",
       "ProgVorazCs.Gui/Program.cs")),
-    # The batch contract is intentionally split across the native dispatcher\n    # and the batch implementation in C++/C#, so compare the complete group.\n    ("Batch processing", ("batch_cli.c", "batch_cli.h"),\n     ("main.cpp", "batch_cli.cpp", "batch_cli.h"),\n     ("ProgVorazCs.Console/Program.cs", "ProgVorazCs.Core/BatchCli.cs",\n      "ProgVorazCs.Core/PortableServices.cs")),
+    # The batch contract is intentionally split across the native dispatcher
+    # and the batch implementation in C++/C#, so compare the complete group.
+    ("Batch processing", ("batch_cli.c", "batch_cli.h"),
+     ("main.cpp", "batch_cli.cpp", "batch_cli.h"),
+     ("ProgVorazCs.Console/Program.cs", "ProgVorazCs.Core/BatchCli.cs",
+      "ProgVorazCs.Core/PortableServices.cs")),
     ("HTTP service", ("server_http.c", "server_http.h", "http_request_parser.h"),
      ("server_http.cpp", "server_http.h", "http_request_parser.h"),
      ("ProgVorazCs.Core/LocalHttpServer.cs", "ProgVorazCs.Core/HttpRequestParser.cs")),
@@ -261,18 +269,22 @@ def main():
                 args.cpp_byte_tolerance, args.csharp_byte_tolerance)):
         parser.error("tolerances must be finite percentages between 0 and 100")
     roots = (args.c, args.cpp, args.csharp)
-    print("# Cross-language source inventory\n")
+    print("# Cross-language source inventory
+")
     for language, root in zip(("C", "C++", "C#"), roots):
         print(f"- {language}: `{revision(root)}`")
-    print("\nPhysical line counts include comments and blank lines. Ratios do not measure feature coverage.")
+    print("
+Physical line counts include comments and blank lines. Ratios do not measure feature coverage.")
     print("Mappings identify related files, not certified equivalents. A shared file can appear in several rows.")
     print("C# uses native BigInteger and collection types; an unmapped custom implementation does not prove a missing capability.")
-    print("All tracked C files are inventoried. Generated/binary files have byte counts only; configuration and documentation have ordinary text targets.\n")
+    print("All tracked C files are inventoried. Generated/binary files have byte counts only; configuration and documentation have ordinary text targets.
+")
     print(f"Line targets: C++ ±{args.cpp_tolerance:g}%; C# ±{args.csharp_tolerance:g}%; "
           f"byte targets: C++ ±{args.cpp_byte_tolerance:g}%; "
           f"C# ±{args.csharp_byte_tolerance:g}%; minimum tolerance two lines/32 bytes.")
     print("The statuses are size diagnostics, not semantic test results. Missing and shared mappings remain visible.")
-    print("Byte status distinguishes IDENTICAL contents, SAME_SIZE but different contents, and DIFFERENT_SIZE.\n")
+    print("Byte status distinguishes IDENTICAL contents, SAME_SIZE but different contents, and DIFFERENT_SIZE.
+")
     print("| C reference | C++ candidate | C++ size status | C# candidate | C# size status |")
     print("|---|---|---|---|---|")
     mappings = list(MODULES)
@@ -319,7 +331,9 @@ def main():
               f"{cell(cs_measurement, c)} | "
               f"{cs_status}; {cs_byte_status}; {cs_bytes} |")
 
-    print("\n## Size-target summary\n")
+    print("
+## Size-target summary
+")
     for language, values in counts.items():
         byte_values = byte_counts[language]
         print(f"- {language}: {values.get('WITHIN', 0)} within line target, "
@@ -329,20 +343,25 @@ def main():
               f"{byte_values.get('OUTSIDE', 0)} outside byte target, "
               f"{byte_values.get('MISSING', 0)} missing.")
 
-    print("\n## Native source byte equivalence")
+    print("
+## Native source byte equivalence")
     for status in ("IDENTICAL", "SAME_SIZE", "DIFFERENT_SIZE", "MISSING"):
         print(f"- {status}: {native_source_bytes.get(status, 0)} C source/header mappings.")
 
-    print("\n## Deliberately shared native source files")
+    print("
+## Deliberately shared native source files")
     print("| C file | C++ byte status |")
     print("|---|---|")
     exact_checks = list(exact_native_comparison(args.c, args.cpp))
     for name, status in exact_checks:
         print(f"| `{name}` | {status} |")
     exact_count = sum(status == "IDENTICAL" for _, status in exact_checks)
-    print(f"\n{exact_count}/{len(exact_checks)} deliberately shared files are byte-identical.")
+    print(f"
+{exact_count}/{len(exact_checks)} deliberately shared files are byte-identical.")
 
-    print("\n## Logical module groups (separate from individual-file targets)\n")
+    print("
+## Logical module groups (separate from individual-file targets)
+")
     print("Group membership is explicit and can overlap other groups. Do not sum group rows.")
     print("| Module | C | C++ | C# |")
     print("|---|---|---|---|")
@@ -354,7 +373,9 @@ def main():
               f"{group_cell(groups[1], reference_lines)} | "
               f"{group_cell(groups[2], reference_lines)} |")
 
-    print("\n## Unique tracked-file totals (no repeated mappings)\n")
+    print("
+## Unique tracked-file totals (no repeated mappings)
+")
     print("| Language | Text files | Text lines | Text bytes | Generated/binary files | Generated/binary bytes |")
     print("|---|---:|---:|---:|---:|---:|")
     for language, root in zip(("C", "C++", "C#"), roots):
@@ -372,7 +393,9 @@ def main():
         print(f"| {language} | {source_count:,} | {source_lines:,} | "
               f"{source_bytes:,} | {binary_count:,} | {binary_bytes:,} |")
 
-    print("\n## Generated and binary files (bytes only; excluded from source targets)\n")
+    print("
+## Generated and binary files (bytes only; excluded from source targets)
+")
     print("| C reference | C bytes | C++ bytes | C# bytes |")
     print("|---|---:|---:|---:|")
     for path in generated:
@@ -382,7 +405,9 @@ def main():
             values.append(f"{file.stat().st_size:,}" if file.is_file() else "Missing")
         print(f"| `{path}` | " + " | ".join(values) + " |")
 
-    print("\n## Additional modules and files in each port\n")
+    print("
+## Additional modules and files in each port
+")
     for language, root, index in (("C++", args.cpp, 1), ("C#", args.csharp, 2)):
         # A fallback that was not selected still needs to appear in the report.
         known_candidates = set(selected[language])
@@ -396,7 +421,9 @@ def main():
                 else:
                     print(f"- {cell(measure(root, (path,)))}")
 
-    print("\n## Additional C# modules to review for cross-cutting features\n")
+    print("
+## Additional C# modules to review for cross-cutting features
+")
     for path in sorted(args.csharp.glob("ProgVorazCs.Core/*.cs")):
         name = path.relative_to(args.csharp).as_posix()
         print(f"- {cell(measure(args.csharp, (name,)))}")
