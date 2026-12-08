@@ -100,7 +100,7 @@ GROUPS = [
     ("Console and shared input parsing", ("app_console.c", "app_console.h", "coin_range.h", "console_text.h"),
      ("app_console.cpp", "app_console.h", "coin_range.h", "console_text.h"),
      ("ProgVorazCs.Console/app_console.cs", "ProgVorazCs.Core/CoinRange.cs", "ProgVorazCs.Core/TextKey.cs")),
-    ("Native window interface", ("gui_window.c",),
+    ("Portable terminal interface", ("gui_portable.c",),\n     ("gui_portable.cpp",),\n     ("ProgVorazCs.Console/gui_portable.cs",)),\n    ("Native window interface", ("gui_window.c",),
      ("gui_window.cpp",),
      ("ProgVorazCs.Gui/Form1.cs", "ProgVorazCs.Gui/Form1.Designer.cs",
       "ProgVorazCs.Gui/Program.cs")),
