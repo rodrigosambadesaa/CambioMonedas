@@ -79,6 +79,15 @@ GROUPS = [
     ("Entry point and CLI dispatch", ("main.c", "inventory_cli.h"),
      ("main.cpp", "portable_cli.h"),
      ("ProgVorazCs.Console/Program.cs",)),
+    # C keeps persistence/export orchestration in moneda_gestion.c, while
+    # C++ and C# distribute the same contract across their dispatcher and
+    # JSON/service modules. Keep the complete operational group visible.
+    ("Inventory persistence and exports",
+     ("moneda_gestion.c", "moneda_gestion.h", "json_io.c", "json_io.h", "stock_text_reader.h", "main.c"),
+     ("moneda_gestion.cpp", "moneda_gestion.h", "json_io.cpp", "json_io.h", "stock_text_reader.h", "main.cpp"),
+     ("ProgVorazCs.Core/CurrencyRepository.cs", "ProgVorazCs.Core/StockLedger.cs",
+      "ProgVorazCs.Core/JsonIo.cs", "ProgVorazCs.Core/PortableServices.cs",
+      "ProgVorazCs.Console/Program.cs")),
     ("Currency repository and inventory", ("moneda_gestion.c", "moneda_gestion.h", "stock_text_reader.h"),
      ("moneda_gestion.cpp", "moneda_gestion.h", "stock_text_reader.h"),
      ("ProgVorazCs.Core/CurrencyRepository.cs", "ProgVorazCs.Core/StockLedger.cs",
